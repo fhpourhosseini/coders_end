@@ -32,3 +32,7 @@ CREATE TABLE IF NOT EXISTS public.klima_data (
 -- Index to speed up lookups by physical sensor (substation)
 CREATE INDEX IF NOT EXISTS idx_klima_data_substation 
 ON public.klima_data (substation);
+
+ALTER TABLE public.klima_data
+    ADD COLUMN IF NOT EXISTS sh_manu DOUBLE PRECISION NULL,
+    ADD COLUMN IF NOT EXISTS shneu_manu DOUBLE PRECISION NULL;

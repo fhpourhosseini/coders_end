@@ -112,3 +112,7 @@ CREATE TABLE IF NOT EXISTS public.klima_data_nowildfire
     -- 1. Because control_dates advances every 10 days (T and T + 10), their 14-day preparation windows overlap by 4 days ([T-14, T-1] overlaps with [T-4, T+9] on days T-4, T-3, T-2, T-1).
 	--  Without deduplication: 172,749 × 14 = 2,418,486 rows.
 	--  With UNIQUE (before_control_date, station_id): Each consecutive +10 day step adds only 10 new unique dates (172,749 × 10 ≈ 1,727,490), which matches your actual 1,728,122 count.
+
+ALTER TABLE public.klima_data_nowildfire
+    ADD COLUMN IF NOT EXISTS sh_manu DOUBLE PRECISION NULL,
+    ADD COLUMN IF NOT EXISTS shneu_manu DOUBLE PRECISION NULL;
