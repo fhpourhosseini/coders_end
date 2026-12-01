@@ -18,11 +18,12 @@ tl_mittel
 
 vvbft_ii
 vv_mittel
-rfb_ii
 rf_ii
 rf_mittel
 rr_iii
 sh
+sh_manu
+shneu_manu
 p_mittel
 
 start * - string($date-time)(query) - Supply in format: YYYY-MM-DDThh:mm. Time is optional.
