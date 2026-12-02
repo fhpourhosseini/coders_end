@@ -64,8 +64,9 @@ CREATE OR REPLACE VIEW public.v_klima_data_all_stats
  SELECT v.column_name AS "column name",
     l.name,
     count(*) AS total_count,
-    count(*) FILTER (WHERE v.val IS NULL) AS "count_NULL",
+    ROUND((COUNT(v.val)::NUMERIC * 100.0) / NULLIF(COUNT(*), 0), 2) AS pct_not_empty,
     count(v.val) AS count_not_empty,
+    count(*) FILTER (WHERE v.val IS NULL) AS "count_NULL",    
     l.units,
     min(v.val) AS min_value,
     max(v.val) AS max_value,
@@ -84,3 +85,22 @@ CREATE OR REPLACE VIEW public.v_klima_data_all_stats
   ['tl_ii'::text, 'tlmax'::text, 'tl_mittel'::text, 'vvbft_ii'::text, 'vv_mittel'::text, 'rf_ii'::text, 'rf_mittel'::text, 'rr_iii'::text, 'sh'::text, 
   'sh_manu'::text, 'shneu_manu'::text, 'p_mittel'::text], v.column_name));
 
+DROP VIEW public.v_klima_data_all_not_null;
+
+CREATE OR REPLACE VIEW public.v_klima_data_all_not_null
+ AS
+ SELECT id,
+    station_id,
+    control_date,
+    tl_ii,
+    tlmax,
+    tl_mittel,
+    vvbft_ii,
+    vv_mittel,
+    rf_ii,
+    rf_mittel,
+    rr_iii,
+    COALESCE(shneu_manu, sh_manu, sh) AS sh_combined,
+    p_mittel
+   FROM klima_data_all
+  WHERE tl_ii IS NOT NULL AND tlmax IS NOT NULL AND tl_mittel IS NOT NULL AND vvbft_ii IS NOT NULL AND vv_mittel IS NOT NULL AND rf_ii IS NOT NULL AND rf_mittel IS NOT NULL AND rr_iii IS NOT NULL AND COALESCE(shneu_manu, sh_manu, sh) IS NOT NULL AND p_mittel IS NOT NULL;
