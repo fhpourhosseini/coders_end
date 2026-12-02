@@ -90,8 +90,8 @@ DROP VIEW public.v_klima_data_all_not_null;
 CREATE OR REPLACE VIEW public.v_klima_data_all_not_null
  AS
  SELECT id,
-    station_id,
-    control_date,
+    k.station_id,s.altitude AS station_altitude,
+    control_date,EXTRACT(YEAR FROM control_date)::INTEGER AS year,
     tl_ii,
     tlmax,
     tl_mittel,
@@ -102,7 +102,9 @@ CREATE OR REPLACE VIEW public.v_klima_data_all_not_null
     rr_iii,
     COALESCE(shneu_manu, sh_manu, sh) AS sh_combined,
     p_mittel
-   FROM klima_data_all
+   FROM klima_data_all k
+   LEFT JOIN public.klima_stations s
+    ON s.station_id = k.station_id
   WHERE tl_ii IS NOT NULL AND tlmax IS NOT NULL AND tl_mittel IS NOT NULL AND vvbft_ii IS NOT NULL AND vv_mittel IS NOT NULL AND rf_ii IS NOT NULL AND rf_mittel IS NOT NULL AND rr_iii IS NOT NULL AND COALESCE(shneu_manu, sh_manu, sh) IS NOT NULL AND p_mittel IS NOT NULL;
 
 DROP TABLE IF EXISTS public.klima_data_all_plus;
@@ -177,13 +179,14 @@ CREATE OR REPLACE VIEW public.v_klima_data_all_plus_stats
   ['tl_ii'::text, 'tlmax'::text, 'tl_mittel'::text, 'vvbft_ii'::text, 'vv_mittel'::text, 'rf_ii'::text, 'rf_mittel'::text, 'rr_iii'::text, 'sh'::text, 
   'sh_manu'::text, 'shneu_manu'::text, 'p_mittel'::text], v.column_name));
 
-DROP VIEW public.v_klima_data_all_not_null;
-
 CREATE OR REPLACE VIEW public.v_klima_data_all_plus_not_null
  AS
- SELECT id,
-    station_id,
-    control_date,
+ SELECT k.id,
+    k.station_id,
+    s.altitude AS station_altitude,
+    k.control_date,
+    
+    EXTRACT(YEAR FROM k.control_date)::INTEGER AS year,
     tl_ii,
     tlmax,
     tl_mittel,
@@ -194,5 +197,16 @@ CREATE OR REPLACE VIEW public.v_klima_data_all_plus_not_null
     rr_iii,
     COALESCE(shneu_manu, sh_manu, sh) AS sh_combined,
     p_mittel
-   FROM klima_data_all_plus
-  WHERE tl_ii IS NOT NULL AND tlmax IS NOT NULL AND tl_mittel IS NOT NULL AND vvbft_ii IS NOT NULL AND vv_mittel IS NOT NULL AND rf_ii IS NOT NULL AND rf_mittel IS NOT NULL AND rr_iii IS NOT NULL AND COALESCE(shneu_manu, sh_manu, sh) IS NOT NULL AND p_mittel IS NOT NULL;
+   FROM klima_data_all_plus k
+   LEFT JOIN public.klima_stations s
+    ON s.station_id = k.station_id
+  WHERE k.tl_ii IS NOT NULL
+  AND k.tlmax IS NOT NULL
+  AND k.tl_mittel IS NOT NULL
+  AND k.vvbft_ii IS NOT NULL
+  AND k.vv_mittel IS NOT NULL
+  AND k.rf_ii IS NOT NULL
+  AND k.rf_mittel IS NOT NULL
+  AND k.rr_iii IS NOT NULL
+  AND COALESCE(shneu_manu, sh_manu, sh) IS NOT NULL
+  AND k.p_mittel IS NOT NULL;
