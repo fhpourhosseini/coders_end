@@ -1,0 +1,53 @@
+Doku
+Dataset API Documentation
+https://dataset.api.hub.geosphere.at/v1/docs/
+
+Parameters
+
+Name - Description
+<url>: https://dataset.api.hub.geosphere.at
+<version>: v1
+<type>: station
+<mode>: historical
+<resource_id>: klima-v2-1d  - string(path) - ID of dataset: klima-v2-1d
+parameters * - array[string](query) - At least one parameter has to be specified. See Request URL: https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata
+
+tl_ii
+tlmax
+tl_mittel
+
+vvbft_ii
+vv_mittel
+rf_ii
+rf_mittel
+rr_iii
+sh
+sh_manu
+shneu_manu
+p_mittel
+
+start * - string($date-time)(query) - Supply in format: YYYY-MM-DDThh:mm. Time is optional.
+2026-12-02T00:00:00
+end * - string($date-time)(query) - Supply in format: YYYY-MM-DDThh:mm. Time is optional.
+2026-12-16T00:00:00
+station_ids * - array[string](query) - At least one station id has to be specified. See Request URL: https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata
+"id": 107, "name": "Wien Unterlaa", "state": "Wien",
+
+output_format - string(query) - See Request URL: https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata
+  "response_formats": [    "geojson",    "csv"  ]
+csv
+filename - (query) - Filename without file extension
+
+geosphere.at_2026-12-17_107_dataset.csv
+
+Request URL
+https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d?parameters=tl_ii&parameters=tlmax&parameters=vvbft_ii&parameters=rfb_ii&parameters=rf_ii&parameters=rf_mittel&parameters=rr_iii&parameters=sh&parameters=p_mittel&parameters=tl_mittel&parameters=vv_mittel&start=2026-12-02T00%3A00%3A00&end=2026-12-16T00%3A00%3A00&station_ids=107&station_ids=104&output_format=csv&filename=geosphere.at_2026-11-11_12_dataset.csv
+
+Request-Rate Limit: 5 Requests/s oder 240 Requests/h
+Request-Size Limit:  json oder csv: 1000000 values
+
+11 parameters * 14 days * stations <= 1 000 000
+
+2026-07-18
+Request URL
+https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d?parameters=tl_ii&parameters=tlmax&parameters=vvbft_ii&parameters=rfb_ii&parameters=rf_ii&parameters=rf_mittel&parameters=rr_iii&parameters=sh&parameters=p_mittel&parameters=tl_mittel&parameters=vv_mittel&start=2026-07-04T00%3A00%3A00&end=2026-07-17T00%3A00%3A00&station_ids=15105&station_ids=15321&station_ids=15344&station_ids=15402&station_ids=15411&station_ids=15430&station_ids=15501&station_ids=15509&station_ids=15610&station_ids=15640&station_ids=15702&station_ids=15712&station_ids=15715&station_ids=15721&station_ids=15912&station_ids=16015&station_ids=16101&station_ids=16308&station_ids=16400&station_ids=16411&station_ids=16412&station_ids=16413&station_ids=16414&station_ids=16421&station_ids=16430&station_ids=16431&station_ids=16501&station_ids=16511&station_ids=16522&station_ids=16702&station_ids=16711&station_ids=16800&station_ids=17002&station_ids=17003&station_ids=17005&station_ids=17102&station_ids=17301&station_ids=17315&station_ids=17320&station_ids=17701&station_ids=18001&station_ids=18111&station_ids=18210&station_ids=18225&station_ids=18231&station_ids=18402&station_ids=18502&station_ids=18601&station_ids=18617&station_ids=18622&station_ids=18705&station_ids=18805&station_ids=18906&station_ids=19021&station_ids=19204&station_ids=19205&station_ids=19505&station_ids=19700&station_ids=19711&station_ids=19821&station_ids=19911&station_ids=20002&station_ids=20011&station_ids=20020&station_ids=20021&station_ids=20101&station_ids=20105&station_ids=20123&station_ids=20202&station_ids=20206&station_ids=20209&station_ids=20212&station_ids=20220&station_ids=20270&station_ids=20411&station_ids=20412&station_ids=20903&station_ids=21101&station_ids=21300&output_format=csv&filename=geosphere.at_2026-07-18_18_dataset.csv
