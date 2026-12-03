@@ -70,3 +70,11 @@ FROM (
 ) sub
 WHERE cnt > 1
 ORDER BY gemeinde_code, name;
+
+ALTER TABLE public.gemeinde
+ALTER COLUMN gemeinde_code SET NOT NULL;
+
+ALTER TABLE public.gemeinde
+ADD CONSTRAINT gemeinde_gemeinde_code_unique UNIQUE (gemeinde_code);
+
+DROP TABLE public.municipality;
