@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import requests
 import time
+import os
 from ui_css_component import render_styled_table
 
 
@@ -14,7 +15,7 @@ st.set_page_config(
     layout="wide"
 )
 
-API_BASE_URL = "http://fastapi-container:8000"
+API_URL = os.getenv("FASTAPI_URL", "http://localhost:8000")
 
 
 # ==========================================
@@ -38,7 +39,7 @@ def fetch_results_from_api(
         params["bundesland"] = bundesland
 
     resp = requests.get(
-        f"{API_BASE_URL}/ergebnisse/{username}",
+        f"{API_URL}/ergebnisse/{username}",
         params=params,
         timeout=10
     )
@@ -348,7 +349,7 @@ def show_dashboard(username: str):
                                 st.write("🚀 Starte KI-Pipeline im Backend...")
 
                                 start_resp = requests.post(
-                                    f"{API_BASE_URL}/start",
+                                    f"{API_URL}/start",
                                     json={
                                         "username": username,
                                         "bundesland": auswahl
@@ -366,7 +367,7 @@ def show_dashboard(username: str):
 
                                 while True:
                                     status_resp = requests.get(
-                                        f"{API_BASE_URL}/status/{job_id}",
+                                        f"{API_URL}/status/{job_id}",
                                         timeout=10
                                     )
                                     status_resp.raise_for_status()

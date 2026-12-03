@@ -13,7 +13,8 @@ COPY requirements.api.txt .
 RUN pip install --no-cache-dir -r requirements.api.txt
 
 # Projektdateien in den Container kopieren
-COPY . .
+COPY FastAPI/ .
+
 
 # Port 8000 freigeben
 EXPOSE 8000
