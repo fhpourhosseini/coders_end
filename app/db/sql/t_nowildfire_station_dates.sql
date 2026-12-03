@@ -114,5 +114,4 @@ CREATE TABLE IF NOT EXISTS public.klima_data_nowildfire
 	--  With UNIQUE (before_control_date, station_id): Each consecutive +10 day step adds only 10 new unique dates (172,749 × 10 ≈ 1,727,490), which matches your actual 1,728,122 count.
 
 ALTER TABLE public.klima_data_nowildfire
-    ADD COLUMN IF NOT EXISTS sh_manu DOUBLE PRECISION NULL,
-    ADD COLUMN IF NOT EXISTS shneu_manu DOUBLE PRECISION NULL;
+    ADD COLUMN IF NOT EXISTS   DOUBLE PRECISION NULL;
