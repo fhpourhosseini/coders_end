@@ -1,0 +1,14 @@
+1,tl_ii,°C,Lufttemperatur 2m zum Beobachtungstermin II,Lufttemperatur in 2m Höhe zum Beobachtungstermin II (13 UTC)
+2,tlmax,°C,Lufttemperatur 2m Maximalwert,"Lufttemperatur in 2m Höhe, Maximum der Zehnminutenwerte (tlmax) von 18:10 UTC Vortag - 18:00 UTC aktueller Tag"
+3,tl_mittel,°C,Lufttemperatur 2m Mittelwert,"Lufttemperatur in 2m Höhe, Mittelwert berechnet aus (tlmax + tlmin)/2"
+4,vvbft_ii,Beaufort,Windstärke zum Beobachtungstermin II,"Windstärke in Beaufort, aus dem Stundenwert zum Beobachtungstermin II (13 UTC)"
+5,vv_mittel,m/s,Windgeschwindigkeit Mittelwert,"Windgeschwindigkeit, Tagesmittel aus den Beobachtungsterminen I,II,III (06,13,18 UTC)"
+6,rfb_ii,%,Relative Feuchte aus Feuchttemperatur zum Beobachtungstermin II,"Relative Feuchte, berechnet aus Feuchttemperatur zum Beobachtungstermin II (13 UTC)"
+7,rfb_mittel,%,Relative Feuchte Mittelwert aus Feuchttemperatur,"Relative Feuchte, Tagesmittel aus den berechneten Werten zu Beobachtungsterminen I,II,III (06,13,18 UTC)"
+8,rf_ii,%,Relative Feuchte zum Beobachtungstermin II,Relative Feuchte zum Beobachtungstermin II (13 UTC)
+9,rf_mittel,%,Relative Feuchte Mittelwert,"Relative Feuchte, Tagesmittel aus den Beobachtungsterminen I,II,III (06,13,18 UTC)"
+10,rr_iii,mm,Niederschlag 12h Summe zum Beobachtungstermin III,"Niederschlag, 12-Stundensumme der Einminutenwerte von 06:01 UTC bis 18:00 UTC, -1=kein Niederschlag, 0=weniger als 1/10 mm"
+11,sh,cm,"Gesamtschneehöhe, Schneepegelmessung","Gesamtschneehöhe, aus automatischer Schneepegelmessung, Offset korrigiert, zum Beobachtungstermin I (06 UTC), -1=kein Schnee"
+12,p_mittel,hPa,Luftdruck Mittelwert,"Luftdruck, Tagesmittel aus den Beobachtungsterminen I,II,III (06,13,18 UTC)"
+13,sh_manu,cm,"Gesamtschneehöhe, Handmessung","Gesamtschneehöhe, Handmessung zum Beobachtungstermin I (06 UTC), -1=kein Schnee"
+14,shneu_manu,cm,"Neuschneehöhe, Handmessung","Neuschneehöhe, 24-Stundensumme, Handmessung zum Beobachtungstermin I (06 UTC), -1=kein Schnee"
