@@ -374,7 +374,7 @@ def show_dashboard(username: str):
                                     status_data = status_resp.json()
                                     current_status = status_data.get("status")
 
-                                    if current_status == "completed":
+                                    if current_status == "success":
                                         fortschritt.progress(100, text="Fertig!")
                                         status.update(
                                             label=f"Analyse für {auswahl} abgeschlossen!",

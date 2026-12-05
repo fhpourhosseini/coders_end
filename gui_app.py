@@ -41,7 +41,7 @@ if "username" not in st.session_state:
 # 3. Authentifizierungs-Bereich über FastAPI
 if not st.session_state["logged_in"]:
     # Hintergrundbild nur auf der Login-Seite anzeigen
-    set_background("hintergrund.jpg")  # <-- Hier deinen Bildnamen eintragen
+    set_background("fire.jpg")  # <-- Hier deinen Bildnamen eintragen
 
     # Mittlere Spalte begrenzt die Breite auf ca. 30–35 Zeichen
     _, center_col, _ = st.columns([1.3, 1, 1.3])

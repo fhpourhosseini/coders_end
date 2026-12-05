@@ -90,6 +90,8 @@ pgadmin_data/
 *.sql
 airflow.cfg
 .vscode/
+#zuvieledatenund psswörter etc
+rolling_pipeline/airflow-docker/airflow_postgres_data/
 
 
 
