@@ -1,5 +1,5 @@
 include:
-  - ./rolling_pipeline/airflow-docker/docker-compose.yaml
+  - ./backend/rolling_pipeline/airflow-docker/docker-compose.yaml
 
 services:
   db-container:
@@ -26,8 +26,8 @@ services:
 
   fastapi-container:
     build:
-      context: .
-      dockerfile: Dockerfile.api 
+      context: ./backend
+      dockerfile: FastAPI/Dockerfile.api 
     container_name: fastapi_backend
     networks:
       - app_network
@@ -49,7 +49,9 @@ services:
       - AIRFLOW_PASS=airflow
 
   streamlit-app:
-    build: .
+    build: 
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: streamlit_gui
     networks:
       - app_network
