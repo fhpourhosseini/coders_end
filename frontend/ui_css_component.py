@@ -17,6 +17,34 @@ def inject_custom_scrollbar_css():
     )
 
 
+
+def inject_right_column_bg(image_path: str):
+    """Setzt ein lokales Hintergrundbild für die rechte Hauptspalte (col_rechts)."""
+    with open(image_path, "rb") as image_file:
+        encoded_string = base64.b64encode(image_file.read()).decode()
+
+    st.markdown(
+        f"""
+        <style>
+        /* Spricht gezielt die 2. Spalte (col_rechts) im Hauptbereich an */
+        [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-of-type(2) {{
+            /* Dunkles Overlay (0.75), damit deine dunkle Tabelle und weiße Schrift gut lesbar bleiben */
+            background-image: linear-gradient(rgba(14, 17, 23, 0.75), rgba(14, 17, 23, 0.75)), url("data:image/png;base64,{encoded_string}");
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            padding: 20px;
+            border-radius: 12px;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+
+
+
 def _farbe_wahrscheinlichkeit(val):
     """Färbt die Prozentwerte nach Risikostufe ein."""
     try:

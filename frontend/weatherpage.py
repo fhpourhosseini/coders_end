@@ -3,7 +3,7 @@ import pandas as pd
 import requests
 import time
 import os
-from ui_css_component import render_styled_table
+from ui_css_component import render_styled_table, inject_right_column_bg  # Dateinamen anpassen
 
 
 # ==========================================
@@ -404,7 +404,12 @@ def show_dashboard(username: str):
                                 )
                                 st.error(f"Backend-API nicht erreichbar: {req_err}")
 
-    # ==========================================
+  # Hintergrundbild für die rechte Spalte aktivieren
+    inject_right_column_bg("pfad/zu/deinem_bild.png")
+  
+  
+  
+   # ==========================================
     # RECHTE SEITE: ERGEBNISSE LADEN & ANZEIGEN
     # ==========================================
     with col_rechts:
