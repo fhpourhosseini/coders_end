@@ -82,6 +82,18 @@ target/
 # IPython
 profile_default/
 ipython_config.py
+#volumes
+postgres_data/ 
+pgadmin_data/
+# keine logs
+**/logs/
+*.sql
+airflow.cfg
+.vscode/
+#zuvieledatenund psswörter etc
+rolling_pipeline/airflow-docker/airflow_postgres_data/
+
+
 
 # pyenv
 #   For a library or package, you might want to ignore these files since the code is

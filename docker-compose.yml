@@ -1,50 +1,86 @@
-
+include:
+  - ./rolling_pipeline/airflow-docker/docker-compose.yaml
 
 services:
   db-container:
     image: postgres:17
     container_name: postgres_db
+    networks:
+      - app_network
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      LANG: C.UTF-8
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # - pgdata:/var/lib/postgresql/data
+            # Links steht der Ordner auf deinem Laptop, rechts der Ordner im Container
+      - ./postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5  
 
-  streamlit-app:
-    build: .
-    container_name: streamlit_gui
+  fastapi-container:
+    build:
+      context: .
+      dockerfile: Dockerfile.api 
+    container_name: fastapi_backend
+    networks:
+      - app_network
     ports:
-      - "8501:8501"
+      - "8000:8000"
     depends_on:
-      - db-container
+      db-container:
+        condition: service_healthy
     environment:
-      - STREAMLIT_CONNECTIONS_POSTGRESQL_DIALECT=postgresql
       - STREAMLIT_CONNECTIONS_POSTGRESQL_USERNAME=${POSTGRES_USER}
       - STREAMLIT_CONNECTIONS_POSTGRESQL_PASSWORD=${POSTGRES_PASSWORD}
       - STREAMLIT_CONNECTIONS_POSTGRESQL_DATABASE=${POSTGRES_DB}
       - STREAMLIT_CONNECTIONS_POSTGRESQL_HOST=db-container
       - STREAMLIT_CONNECTIONS_POSTGRESQL_PORT=5432
+      - LOGIN_DB_NAME=${LOGIN_DB_NAME}
+      - PIPELINE_DB_NAME=${PIPELINE_DB_NAME}
+      - AIRFLOW_API_URL=http://airflow-apiserver:8081/api/v2
+      - AIRFLOW_USER=airflow
+      - AIRFLOW_PASS=airflow
+
+  streamlit-app:
+    build: .
+    container_name: streamlit_gui
+    networks:
+      - app_network
+    ports:
+      - "8501:8501"
+    depends_on:
+      - fastapi-container
+    environment:
+      - FASTAPI_URL=http://fastapi-container:8000
 
   pgadmin-container:
     image: dpage/pgadmin4
     container_name: pgadmin_gui
+    networks:
+      - app_network
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
-      # Zeigt pgAdmin, wo die Autokonfiguration liegt
       PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
     ports:
       - "8080:80"
     depends_on:
       - db-container
     volumes:
-      - pgadmin_data:/var/lib/pgadmin
-      # Hier wird eure lokale Datei sicher in den Container geladen
+      - ./pgadmin_data:/var/lib/pgadmin  # Saves pgAdmin settings to your external drive
+      #- pgadmin_data:/var/lib/pgadmin
       - ./servers.json:/pgadmin4/servers.json:ro
 
-volumes:
-  pgdata:
-  pgadmin_data:
+networks:
+  app_network:
+    name: app_network
+    driver: bridge     
+
+

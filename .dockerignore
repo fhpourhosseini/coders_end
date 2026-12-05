@@ -1,0 +1,6 @@
+rolling_pipeline
+**/logs
+__pycache__
+*.pyc
+.git
+.env
