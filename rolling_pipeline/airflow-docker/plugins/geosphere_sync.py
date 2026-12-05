@@ -4,6 +4,7 @@ import time
 import requests
 import pandas as pd
 import psycopg2
+from psycopg2 import sql
 from psycopg2.extras import execute_values
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -13,7 +14,7 @@ PARAMETERS = [
     "tl_ii", "tlmax", "tl_mittel",
     "vvbft_ii", "vv_mittel",
     "rfb_ii", "rf_ii", "rf_mittel",
-    "rr_iii", "sh", "p_mittel"
+    "rr_iii", "sh", "sh_manu", "shneu_manu", "p_mittel"
 ]
 TABLE_NAME = "raw_data_geosphere_tb"
 
@@ -23,29 +24,45 @@ def get_db_connection():
         host=os.environ.get("PIPELINE_DB_HOST") or os.environ.get("DB_HOST", "db-container"),
         port=os.environ.get("PIPELINE_DB_PORT", "5432"),
         database=os.environ.get("PIPELINE_DB_NAME", "application_pipeline"),
-        user=os.environ.get("PIPELINE_DB_USER") or os.environ.get("STREAMLIT_CONNECTIONS_POSTGRESQL_USERNAME") or os.environ["POSTGRES_USER"],
-        password=os.environ.get("PIPELINE_DB_PASSWORD") or os.environ.get("STREAMLIT_CONNECTIONS_POSTGRESQL_PASSWORD") or os.environ["POSTGRES_PASSWORD"]
+        user=(
+            os.environ.get("PIPELINE_DB_USER")
+            or os.environ.get("STREAMLIT_CONNECTIONS_POSTGRESQL_USERNAME")
+            or os.environ["POSTGRES_USER"]
+        ),
+        password=(
+            os.environ.get("PIPELINE_DB_PASSWORD")
+            or os.environ.get("STREAMLIT_CONNECTIONS_POSTGRESQL_PASSWORD")
+            or os.environ["POSTGRES_PASSWORD"]
+        ),
     )
 
 
 def request_with_backoff(url: str, params: dict = None, max_retries: int = 3) -> requests.Response:
     for attempt in range(max_retries):
-        resp = requests.get(url, params=params, timeout=60)
-        if resp.status_code == 429:
-            wait_sec = int(resp.headers.get("Retry-After", 15 * (attempt + 1)))
-            time.sleep(wait_sec)
-            continue
-        resp.raise_for_status()
-        return resp
-    raise RuntimeError("GeoSphere API Rate Limit (429) erreicht.")
+        try:
+            resp = requests.get(url, params=params, timeout=60)
+            if resp.status_code in (429, 502, 503, 504):
+                retry_after = resp.headers.get("Retry-After", "")
+                wait_sec = int(retry_after) if retry_after.isdigit() else 15 * (attempt + 1)
+                time.sleep(wait_sec)
+                continue
+            resp.raise_for_status()
+            return resp
+        except requests.RequestException as exc:
+            if attempt == max_retries - 1:
+                raise RuntimeError(f"GeoSphere API Anfrage fehlgeschlagen nach {max_retries} Versuchen.") from exc
+            time.sleep(15 * (attempt + 1))
 
 
 def sync_14_days_raw_data():
+    table_ident = sql.Identifier(TABLE_NAME)
+    idx_ident = sql.Identifier(f"idx_{TABLE_NAME}_datum")
+
     conn = get_db_connection()
     try:
-        with conn.cursor() as cur:
-            cur.execute(f"""
-                CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
+        with conn, conn.cursor() as cur:
+            cur.execute(sql.SQL("""
+                CREATE TABLE IF NOT EXISTS {table} (
                     station_id INT,
                     station_name VARCHAR(100),
                     bundesland VARCHAR(50),
@@ -60,12 +77,14 @@ def sync_14_days_raw_data():
                     rf_mittel FLOAT,
                     rr_iii FLOAT,
                     sh FLOAT,
+                    sh_manu FLOAT,
+                    shneu_manu FLOAT,
                     p_mittel FLOAT,
                     updated_at TIMESTAMPTZ DEFAULT NOW(),
                     PRIMARY KEY (station_id, datum)
                 );
-            """)
-            conn.commit()
+                CREATE INDEX IF NOT EXISTS {idx} ON {table} (datum);
+            """).format(table=table_ident, idx=idx_ident))
 
             # Wiener Lokalzeit verwenden
             gestern = datetime.now(ZoneInfo("Europe/Vienna")).date() - timedelta(days=1)
@@ -83,13 +102,12 @@ def sync_14_days_raw_data():
             if not station_map:
                 raise RuntimeError("Keine aktiven COMBINED-Stationen in den Metadaten gefunden.")
 
-            # Alle 14 Tage abrufen (ca. 3.500 Zeilen -> sehr schnell & fängt Nachmeldungen ab)
             params = {
                 "parameters": PARAMETERS,
                 "start": min_tag.strftime("%Y-%m-%dT00:00:00"),
                 "end": max_tag.strftime("%Y-%m-%dT23:59:59"),
                 "station_ids": list(station_map.keys()),
-                "output_format": "csv"
+                "output_format": "csv",
             }
             csv_resp = request_with_backoff(BASE_URL, params=params)
             df = pd.read_csv(io.StringIO(csv_resp.text))
@@ -102,34 +120,27 @@ def sync_14_days_raw_data():
             df["station"] = df["station"].astype(int)
             df = df[df["datum"].isin(ziel_tage)].copy()
 
-            # Fehlende Parameter-Spalten sicherheitshalber ergänzen (verhindert KeyError)
             for col in PARAMETERS:
                 if col not in df.columns:
                     df[col] = None
 
-            # Leere Zeilen (alle Messwerte NaN/None) herausfiltern
             df = df.dropna(subset=PARAMETERS, how="all")
+            if df.empty:
+                print("Warnung: Keine gültigen Messwerte im Zeitraum gefunden.")
+                return
 
-            # NaN sauber in SQL-kompatibles None umwandeln
-            df = df.astype(object).where(pd.notnull(df), None)
+            df["station_name"] = df["station"].map(lambda s: station_map.get(s, {}).get("name", "Unbekannt"))
+            df["bundesland"] = df["station"].map(lambda s: station_map.get(s, {}).get("state", "Unbekannt"))
 
-            rows = []
-            for _, r in df.iterrows():
-                info = station_map.get(r["station"], {"name": "Unbekannt", "state": "Unbekannt"})
-                rows.append((
-                    r["station"], info["name"], info["state"], r["datum"],
-                    r["tl_ii"], r["tlmax"], r["tl_mittel"],
-                    r["vvbft_ii"], r["vv_mittel"],
-                    r["rfb_ii"], r["rf_ii"], r["rf_mittel"],
-                    r["rr_iii"], r["sh"], r["p_mittel"]
-                ))
+            ordered_cols = ["station", "station_name", "bundesland", "datum"] + PARAMETERS
+            df = df[ordered_cols].astype(object).where(pd.notnull(df[ordered_cols]), None)
+            rows = list(df.itertuples(index=False, name=None))
 
-            # UPSERT: Aktualisiert auch verspätet gemeldete Messwerte!
-            insert_sql = f"""
-                INSERT INTO {TABLE_NAME} (
+            insert_sql = sql.SQL("""
+                INSERT INTO {table} (
                     station_id, station_name, bundesland, datum,
                     tl_ii, tlmax, tl_mittel, vvbft_ii, vv_mittel,
-                    rfb_ii, rf_ii, rf_mittel, rr_iii, sh, p_mittel
+                    rfb_ii, rf_ii, rf_mittel, rr_iii, sh, sh_manu, shneu_manu, p_mittel
                 ) VALUES %s
                 ON CONFLICT (station_id, datum) DO UPDATE SET
                     station_name = EXCLUDED.station_name,
@@ -144,14 +155,32 @@ def sync_14_days_raw_data():
                     rf_mittel    = EXCLUDED.rf_mittel,
                     rr_iii       = EXCLUDED.rr_iii,
                     sh           = EXCLUDED.sh,
+                    sh_manu      = EXCLUDED.sh_manu,
+                    shneu_manu   = EXCLUDED.shneu_manu,
                     p_mittel     = EXCLUDED.p_mittel,
-                    updated_at   = NOW();
-            """
-            execute_values(cur, insert_sql, rows)
-            print(f"{len(rows)} Messzeilen in {TABLE_NAME} synchronisiert (Insert/Update).")
+                    updated_at   = NOW()
+                WHERE (
+                    {table}.station_name, {table}.bundesland,
+                    {table}.tl_ii, {table}.tlmax, {table}.tl_mittel,
+                    {table}.vvbft_ii, {table}.vv_mittel,
+                    {table}.rfb_ii, {table}.rf_ii, {table}.rf_mittel,
+                    {table}.rr_iii, {table}.sh, {table}.sh_manu, {table}.shneu_manu, {table}.p_mittel
+                ) IS DISTINCT FROM (
+                    EXCLUDED.station_name, EXCLUDED.bundesland,
+                    EXCLUDED.tl_ii, EXCLUDED.tlmax, EXCLUDED.tl_mittel,
+                    EXCLUDED.vvbft_ii, EXCLUDED.vv_mittel,
+                    EXCLUDED.rfb_ii, EXCLUDED.rf_ii, EXCLUDED.rf_mittel,
+                    EXCLUDED.rr_iii, EXCLUDED.sh, EXCLUDED.sh_manu, EXCLUDED.shneu_manu, EXCLUDED.p_mittel
+                );
+            """).format(table=table_ident)
 
-            # Tag 15 (und älter) löschen
-            cur.execute(f"DELETE FROM {TABLE_NAME} WHERE datum < %s;", (min_tag,))
-            conn.commit()
+            execute_values(cur, insert_sql, rows)
+            print(f"{cur.rowcount} von {len(rows)} Messzeilen in {TABLE_NAME} eingefügt/aktualisiert.")
+
+            cur.execute(sql.SQL("DELETE FROM {table} WHERE datum < %s;").format(table=table_ident), (min_tag,))
     finally:
         conn.close()
+
+
+if __name__ == "__main__":
+    sync_14_days_raw_data()
