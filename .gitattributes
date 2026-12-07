@@ -1,0 +1,2 @@
+* text=auto eol=lf
+# alle Textdateien im Projekt sollen das Linux-Format (LF) behalten – das verhindert auch später Probleme in Docker-Containern.
