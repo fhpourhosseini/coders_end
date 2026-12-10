@@ -1,0 +1,60 @@
+{
+  "global": {
+    "rows": 1965816,
+    "stations": 216,
+    "first_day": "2002-01-01",
+    "last_day": "2026-12-01"
+  },
+  "duplicates": {
+    "rows": 1965816,
+    "distinct_pairs": 1965816
+  },
+  "coverage_2025": {
+    "year": 2025.0,
+    "rows": 78840.0,
+    "stations": 216.0,
+    "temperature": 0.8745814307458143,
+    "precipitation": 0.8745053272450533,
+    "wind": 0.8717529173008625,
+    "sunshine": 0.2102105530187722,
+    "pressure": 0.8219558599695586
+  },
+  "zero_inflation": {
+    "dry_share": 0.0,
+    "rr_zero_share": 0.05982794279763206
+  },
+  "missing": {
+    "median_share": 0.0,
+    "worst_share": 0.0,
+    "stations_below_1pct": 216,
+    "stations": 216
+  },
+  "runs": {
+    "median_longest_run": 9101,
+    "min_longest_run": 9101,
+    "max_runs_per_station": 1,
+    "total_windows_30": 1959552,
+    "total_windows_90": 1946592,
+    "stations_with_1000_windows_30": 216
+  },
+  "adf": {
+    "stations_tested": 30,
+    "share_stationary_at_5pct": 1.0
+  },
+  "drift": {
+    "first_year_mean": 9.054514841760271,
+    "last_year_mean": 9.572097757915303,
+    "max_year_mean": 10.888845312966218,
+    "min_year_mean": 7.709577207310123,
+    "rolling_mean_min": 7.293845239995851,
+    "rolling_mean_max": 11.03106508734351
+  },
+  "split": {
+    "train_end": "2023-12-31",
+    "val_start": "2024-01-01",
+    "val_end": "2025-06-30",
+    "test_start": "2025-07-01",
+    "test_end": "2026-12-01",
+    "approx_train_samples": 1469664
+  }
+}

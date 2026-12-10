@@ -1,0 +1,119 @@
+{
+  "shape": {
+    "rows": 1415568,
+    "series": 101112,
+    "pos_rows": 56686,
+    "neg_rows": 1358882,
+    "steps": 14,
+    "first_step": 1,
+    "last_step": 14
+  },
+  "classes": [
+    {
+      "class_label": 0,
+      "series": 97063,
+      "first_year": 2002,
+      "last_year": 2026
+    },
+    {
+      "class_label": 1,
+      "series": 4049,
+      "first_year": 2002,
+      "last_year": 2026
+    }
+  ],
+  "imbalance": 23.972091874536922,
+  "funnel": {
+    "fire_series_raw": 6675,
+    "fire_series_kept": 4049,
+    "control_unused": 2418246,
+    "control_series_kept": 97063,
+    "control_series_raw": 172749
+  },
+  "label_conflict": {
+    "fire_station_days": 78243,
+    "control_station_days": 1728122,
+    "both": 77893,
+    "share_of_fire_days": 0.9955267563871528
+  },
+  "features": [
+    {
+      "class_label": 0,
+      "temp": 8.952660054368032,
+      "tmax": 13.712460243051863,
+      "rain": 0.6546427136420717,
+      "wind": 1.9969105485423928,
+      "cloud": 74.01311224962873,
+      "dry_share": 0.07033649720873483,
+      "rain_missing_share": 0.6253199321206698,
+      "sun_missing_share": 0.879817379286796
+    },
+    {
+      "class_label": 1,
+      "temp": 12.67747062766809,
+      "tmax": 18.60627138976118,
+      "rain": 0.017215891048936085,
+      "wind": 2.160836890943632,
+      "cloud": 64.44982888191088,
+      "dry_share": 0.06865892813040257,
+      "rain_missing_share": 0.7184137176727939,
+      "sun_missing_share": 0.9523515506474262
+    }
+  ],
+  "continuity": {
+    "series": 6675,
+    "consecutive": 6675
+  },
+  "checks": [
+    {
+      "check": "Grain unique",
+      "pass": true,
+      "detail": "1,415,568 distinct (serie_id, num)"
+    },
+    {
+      "check": "Fixed sequence length",
+      "pass": true,
+      "detail": "6,675 of 6,675 fire series are 14 consecutive days"
+    },
+    {
+      "check": "Window ends before the fire",
+      "pass": true,
+      "detail": "0 series include the fire day"
+    },
+    {
+      "check": "No nulls in features",
+      "pass": true,
+      "detail": "not_null views used at build time"
+    },
+    {
+      "check": "Class balance",
+      "pass": false,
+      "detail": "4.0% positive, 24:1"
+    },
+    {
+      "check": "Labels are unambiguous",
+      "pass": false,
+      "detail": "77,893 station-days are both fire and control"
+    },
+    {
+      "check": "Season not confounded",
+      "pass": false,
+      "detail": "controls uniform over the year, fires in Mar-Jul"
+    },
+    {
+      "check": "Full fire coverage",
+      "pass": false,
+      "detail": "4,049 of 6,675 fires survive the join"
+    },
+    {
+      "check": "Time is recoverable",
+      "pass": false,
+      "detail": "view keeps num and year, not the date"
+    },
+    {
+      "check": "No sentinel values",
+      "pass": false,
+      "detail": "rr_iii = -1 on 72% of fire rows, 63% of control rows"
+    }
+  ]
+}

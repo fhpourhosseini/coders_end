@@ -1,0 +1,13 @@
+[project]
+name = "two-source-etl"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27", "psycopg[binary]>=3.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

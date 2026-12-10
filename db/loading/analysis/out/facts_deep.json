@@ -1,0 +1,105 @@
+{
+  "ingestion": {
+    "first_load": "2026-12-01",
+    "last_load": "2026-12-01",
+    "same_year_share": 0.03680914185254368
+  },
+  "wildfire_prevalence": 0.04753751114041192,
+  "null_runs": {
+    "stations_with_gap_gt_7d": 81,
+    "stations_with_gap_gt_30d": 73,
+    "median_longest_gap": 1.0,
+    "max_longest_gap": 9101,
+    "stations_with_two_or_more_gaps": 71,
+    "stations_without_temperature": 13,
+    "stations_with_scattered_gaps": 13
+  },
+  "station_spread": {
+    "sd_min": 6.897208384604778,
+    "sd_max": 8.835423399130773,
+    "mean_min": -4.015483516483516,
+    "mean_max": 12.135527043468626,
+    "near_constant_stations": 0
+  },
+  "drift_split": {
+    "train_mean": 9.00478589684481,
+    "val_mean": 9.793397964389886,
+    "test_mean": 10.854942831158636,
+    "ks_train_vs_test": 0.09915812336471952,
+    "train_days": 8035,
+    "val_days": 547,
+    "test_days": 518
+  },
+  "seasonality": {
+    "amplitude_c": 22.382036180522576,
+    "peak_doy": 201,
+    "trough_doy": 366
+  },
+  "checks": [
+    {
+      "check": "Row grain is unique",
+      "pass": true,
+      "detail": "UNIQUE(station_id, control_date) enforced"
+    },
+    {
+      "check": "Calendar is dense",
+      "pass": true,
+      "detail": "every station 9,101 of 9,101 days"
+    },
+    {
+      "check": "No duplicate keys",
+      "pass": true,
+      "detail": "1,965,816 rows = 1,965,816 pairs"
+    },
+    {
+      "check": "Series long enough",
+      "pass": true,
+      "detail": "9,101 steps per station, lookback 30 is trivial"
+    },
+    {
+      "check": "Enough samples",
+      "pass": true,
+      "detail": "1.96M windows at lookback 30"
+    },
+    {
+      "check": "Target continuity",
+      "pass": false,
+      "detail": "73 stations have a >30d outage, 13 have no temperature at all"
+    },
+    {
+      "check": "Channels usable",
+      "pass": true,
+      "detail": "temperature, precipitation, wind >= 86% non-null"
+    },
+    {
+      "check": "Sunshine usable",
+      "pass": false,
+      "detail": "94% null, 2002-2018 empty"
+    },
+    {
+      "check": "Stationarity",
+      "pass": true,
+      "detail": "ADF rejects unit root for all 30 sampled stations"
+    },
+    {
+      "check": "Seasonality documented",
+      "pass": true,
+      "detail": "amplitude 22.4 C, peak day 201"
+    },
+    {
+      "check": "Split is temporal",
+      "pass": true,
+      "detail": "train <= 2023, val 2024-H1 2025, test 2025H2-2026"
+    },
+    {
+      "check": "Distribution drift",
+      "pass": true,
+      "detail": "KS(train,test) = 0.099"
+    },
+    {
+      "check": "Positive-class balance",
+      "pass": true,
+      "detail": "wildfire labels 4.8% of station-days"
+    }
+  ]
+}
