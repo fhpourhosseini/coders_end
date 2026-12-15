@@ -4,28 +4,30 @@ CREATE TABLE IF NOT EXISTS public.klima_data (
     obs_date DATE NOT NULL,
     "time" TIMESTAMPTZ NOT NULL,
     station INTEGER NOT NULL REFERENCES public.klima_stations(station_id) ON DELETE CASCADE,
-    substation INTEGER NULL REFERENCES public.klima_stations(station_id) ON DELETE SET NULL,
+    substation INTEGER NULL REFERENCES public.klima_stations(station_id) ON DELETE SET NULL,    
     
-    -- Temperature parameters (°C)
-    tl_ii DOUBLE PRECISION NULL,
-    tlmax DOUBLE PRECISION NULL,
-    tl_mittel DOUBLE PRECISION NULL,
+    -- Temperature (2m)
+    tl_ii DOUBLE PRECISION NULL,          -- Air temperature at 13 UTC (°C)
+    tlmax DOUBLE PRECISION NULL,          -- Daily maximum temperature (°C)
+    tl_mittel DOUBLE PRECISION NULL,      -- Daily mean temperature (°C)
     
-    -- Wind parameters (Beaufort & m/s)
-    vvbft_ii SMALLINT NULL,
-    vv_mittel DOUBLE PRECISION NULL,
+    -- Wind
+    vvbft_ii SMALLINT NULL,               -- Wind force at 13 UTC (Beaufort)
+    vv_mittel DOUBLE PRECISION NULL,      -- Daily mean wind speed (m/s)
     
-    -- Humidity parameters (%)
-    rfb_ii DOUBLE PRECISION NULL,
-    rfb_mittel DOUBLE PRECISION NULL,
-    rf_ii DOUBLE PRECISION NULL,
-    rf_mittel DOUBLE PRECISION NULL,
+    -- Relative Humidity
+    rf_ii SMALLINT NULL,                  -- Relative humidity at 13 UTC (%)
+    rf_mittel SMALLINT NULL,              -- Daily mean relative humidity (%)
     
-    -- Precipitation, Snow & Pressure (mm, cm, hPa)
-    rr_iii DOUBLE PRECISION NULL,
-    sh DOUBLE PRECISION NULL,
-    p_mittel DOUBLE PRECISION NULL,
+    -- Precipitation & Snow (-1 = no precipitation / no snow, 0 = < 0.1 mm/cm)
+    rr_iii DOUBLE PRECISION NULL,         -- 12h precipitation sum 06-18 UTC (mm)
+    sh DOUBLE PRECISION NULL,             -- Total snow depth automatic (cm)
+    sh_manu DOUBLE PRECISION NULL,        -- Total snow depth manual (cm)
+    shneu_manu DOUBLE PRECISION NULL,     -- Fresh snow depth 24h manual (cm)
     
+    -- Atmospheric Pressure
+    p_mittel DOUBLE PRECISION NULL,       -- Daily mean air pressure (hPa)
+       
     -- Composite Primary Key to avoid duplicate station-date downloads
     CONSTRAINT pk_klima_data PRIMARY KEY (station, obs_date)
 );
@@ -33,6 +35,9 @@ CREATE TABLE IF NOT EXISTS public.klima_data (
 -- Index to speed up lookups by physical sensor (substation)
 CREATE INDEX IF NOT EXISTS idx_klima_data_substation 
 ON public.klima_data (substation);
+-- Indexes for fast joins
+CREATE INDEX IF NOT EXISTS idx_klima_data_date ON public.klima_data(obs_date);
+CREATE INDEX IF NOT EXISTS idx_klima_data_station_date ON public.klima_data(station, obs_date);
 
 CREATE OR REPLACE VIEW public.v_wildfires_klima_series AS
 SELECT 
@@ -49,12 +54,10 @@ SELECT
     kd.tl_mittel,
     kd.vvbft_ii,
     kd.vv_mittel,
-    kd.rfb_ii,
-    kd.rfb_mittel,
     kd.rf_ii,
     kd.rf_mittel,
     kd.rr_iii,
-    kd.sh,
+    COALESCE(kd.shneu_manu, kd.sh_manu, kd.sh) AS sh_combined,
     kd.p_mittel
 FROM 
     public.wildfires w

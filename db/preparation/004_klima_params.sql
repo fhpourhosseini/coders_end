@@ -90,4 +90,23 @@ ON CONFLICT (code) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description;
 
+INSERT INTO public.klima_params_legende (code, units, name, description)
+VALUES 
+    (
+        'sh_manu', 
+        'cm', 
+        'Gesamtschneehöhe, Handmessung', 
+        'Gesamtschneehöhe, Handmessung zum Beobachtungstermin I (06 UTC), -1=kein Schnee'
+    ),
+    (
+        'shneu_manu', 
+        'cm', 
+        'Neuschneehöhe, Handmessung', 
+        'Neuschneehöhe, 24-Stundensumme, Handmessung zum Beobachtungstermin I (06 UTC), -1=kein Schnee'
+    )
+ON CONFLICT (code) DO UPDATE SET
+    units = EXCLUDED.units,
+    name = EXCLUDED.name,
+    description = EXCLUDED.description;
+    
 COMMIT;
