@@ -9,11 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 # Abhängigkeiten kopieren und installieren
-COPY FastAPI/requirements.api.txt .
+COPY requirements.api.txt .
 RUN pip install --no-cache-dir -r requirements.api.txt
 
 # Projektdateien in den Container kopieren
-COPY FastAPI/ .
+COPY . .
 
 
 # Port 8000 freigeben

@@ -1,12 +1,13 @@
 import os
 from typing import Optional
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
 import psycopg2
 from psycopg2.extras import RealDictCursor
 import bcrypt
 from routers import region_analysis
+from auth import get_login_db_connection,create_access_token, get_current_user,JWT_EXPIRE_MINUTES
 
 
 # --- Passwort-Helfer ---
@@ -18,14 +19,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 # --- Datenbank-Verbindungen (getrennt nach DB) ---
-def get_login_db_connection():
-    return psycopg2.connect(
-        host="db-container",
-        port="5432",
-        database=os.getenv("LOGIN_DB_NAME", "login_db"),
-        user=os.environ["STREAMLIT_CONNECTIONS_POSTGRESQL_USERNAME"],
-        password=os.environ["STREAMLIT_CONNECTIONS_POSTGRESQL_PASSWORD"]
-    )
+
 
 def get_pipeline_db_connection():
     return psycopg2.connect(
@@ -63,6 +57,7 @@ async def lifespan(app: FastAPI):
                 CREATE TABLE IF NOT EXISTS forest_fire_results_tb (
                     id SERIAL PRIMARY KEY,
                     username VARCHAR(50),
+                    user_id INTEGER,
                     bundesland VARCHAR(50),
                     gemeinde VARCHAR(100),
                     latitude DOUBLE PRECISION,
@@ -71,14 +66,25 @@ async def lifespan(app: FastAPI):
                     abfrage_zeit TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            # Falls die Tabelle bereits existiert und user_id noch fehlt:
+            cur.execute("""
+                ALTER TABLE forest_fire_results_tb
+                ADD COLUMN IF NOT EXISTS user_id INTEGER;
+            """)
+
+            # Index für die Benutzer-Historie:
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_user_history
+                ON forest_fire_results_tb (user_id, abfrage_zeit DESC);
+            """)
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS transformed_data_tb (
-                    id SERIAL PRIMARY KEY,
-                    bundesland VARCHAR(50) UNIQUE NOT NULL,
-                    daten_json JSONB,
-                    status VARCHAR(20)
-                );
-            """)
+                id SERIAL PRIMARY KEY,
+                bundesland VARCHAR(50) UNIQUE NOT NULL,
+                daten_json JSONB,
+                status VARCHAR(20)
+    );
+""")
             conn_pipeline.commit()
     finally:
         conn_pipeline.close()
@@ -97,7 +103,7 @@ class UserAuth(BaseModel):
     password: str
 
 class ErgebnisCreate(BaseModel):
-    username: str
+    #username: str
     bundesland: str
     gemeinde: str
     latitude: float
@@ -126,30 +132,65 @@ def register(user: UserAuth):
 
 @app.post("/login")
 def login(user: UserAuth):
+
     conn = get_login_db_connection()
+
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT password_hash FROM users_tb WHERE username = %s", (user.username,))
+
+            cur.execute(
+                """
+                SELECT id, username, password_hash
+                FROM users_tb
+                WHERE username = %s
+                """,
+                (user.username,)
+            )
+
             result = cur.fetchone()
-            if not result or not verify_password(user.password, result[0]):
-                raise HTTPException(status_code=401, detail="Falscher Nutzername oder Kennwort")
-        return {"message": "Login erfolgreich", "username": user.username}
+
+            if not result or not verify_password(
+                user.password,
+                result[2]
+            ):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Falscher Nutzername oder Kennwort"
+                )
+
+            user_id = result[0]
+            username = result[1]
+
+        # JWT erstellen
+        access_token = create_access_token(
+            user_id=user_id,
+            username=username
+        )
+
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "expires_in": JWT_EXPIRE_MINUTES * 60,
+            "user_id": user_id,
+            "username": username
+        }
+
     finally:
         conn.close()
 
 
 # --- Ergebnis-Endpunkte (nutzen application_pipeline) ---
 @app.post("/ergebnisse")
-def save_ergebnis(daten: ErgebnisCreate):
+def save_ergebnis(daten: ErgebnisCreate,current_user=Depends(get_current_user) ):
     conn = get_pipeline_db_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""
                 INSERT INTO forest_fire_results_tb 
-                (username, bundesland, gemeinde, latitude, longitude, wahrscheinlichkeit_prozent)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                (username, user_id, bundesland, gemeinde, latitude, longitude, wahrscheinlichkeit_prozent)
+                VALUES (%s, %s, %s, %s, %s, %s,%s)
             """, (
-                daten.username, daten.bundesland, daten.gemeinde,
+                 current_user["username"], current_user["user_id"],daten.bundesland, daten.gemeinde,
                 daten.latitude, daten.longitude, daten.wahrscheinlichkeit_prozent
             ))
             conn.commit()
@@ -157,30 +198,76 @@ def save_ergebnis(daten: ErgebnisCreate):
     finally:
         conn.close()
 
-@app.get("/ergebnisse/{username}")
-def get_ergebnisse(username: str, bundesland: Optional[str] = None):
+
+
+@app.get("/ergebnisse")
+def get_ergebnisse(
+    bundesland: Optional[str] = None,
+    current_user=Depends(get_current_user)
+):
+    # Benutzer-ID aus dem geprüften JWT holen
+    user_id = current_user["user_id"]
+
     conn = get_pipeline_db_connection()
+
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
+
             if bundesland:
                 cur.execute("""
-                    SELECT bundesland, gemeinde, latitude, longitude, wahrscheinlichkeit_prozent, abfrage_zeit
+                    SELECT
+                        id,
+                        bundesland,
+                        gemeinde,
+                        latitude,
+                        longitude,
+                        wahrscheinlichkeit_prozent,
+                        abfrage_zeit
                     FROM forest_fire_results_tb
-                    WHERE username = %s AND bundesland = %s
+                    WHERE user_id = %s
+                    AND bundesland = %s
                     ORDER BY abfrage_zeit DESC
-                """, (username, bundesland))
+                """, (user_id, bundesland))
+
             else:
                 cur.execute("""
-                    SELECT bundesland, gemeinde, latitude, longitude, wahrscheinlichkeit_prozent, abfrage_zeit
+                    SELECT
+                        id,
+                        bundesland,
+                        gemeinde,
+                        latitude,
+                        longitude,
+                        wahrscheinlichkeit_prozent,
+                        abfrage_zeit
                     FROM forest_fire_results_tb
-                    WHERE username = %s
+                    WHERE user_id = %s
                     ORDER BY abfrage_zeit DESC
-                """, (username,))
+                """, (user_id,))
+
             rows = cur.fetchall()
+            #---------------temporär----------
+            print ("debug results")
+            print("Benutzer:",current_user["username"])
+            print("User_ID:", user_id)
+            print("Anzahl Datensätze:", len(rows))
+            for row in rows[:5]:
+                print(dict(row))
+
+            print("=====================================")
             for row in rows:
                 prozent = row["wahrscheinlichkeit_prozent"]
-                row["waldbrand_ja_nein"] = "🟨🟧⬛ Ja" if prozent >= 50 else "🟦 Nein"
+
+                row["waldbrand_ja_nein"] = (
+                    "🟨🟧⬛ Ja" if prozent >= 50 else "🟦 Nein"
+                )
+
                 row["wahrscheinlichkeit_anzeige"] = f"{prozent}%"
-        return rows
+
+            return rows
+
     finally:
         conn.close()
+
+
+    
+

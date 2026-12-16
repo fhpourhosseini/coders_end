@@ -4,8 +4,45 @@ import streamlit as st
 import requests
 from weatherpage import show_dashboard
 
+
+
+
+
+# Seiten definieren (gui_app.py selbst wird hier NICHT aufgelistet)
+st.set_page_config(
+    page_title="Waldbrand wahrscheinlich",
+    page_icon="🔥",
+    layout="wide"
+)
+
+# Hauptseite als Funktion aufrufen
+def hauptseite_anzeigen():
+    show_dashboard(
+        st.session_state["username"],
+        st.session_state["token"]
+    )
+
+# Seiten definieren
+hauptseite = st.Page(
+    hauptseite_anzeigen,
+    title="Hauptseite Feuerprobe",
+    icon="🏠"
+)
+
+zweite_seite = st.Page(
+    "view/2_detailed_table.py",
+    title="Details",
+    icon="📄"
+)
+# Navigation starten
+pg = st.navigation([hauptseite, zweite_seite])
+
+
+
+
+
 # 1. Seiteneinstellungen
-st.set_page_config(page_title="Waldbrand Analyse", page_icon="🔥", layout="wide")
+#st.set_page_config(page_title="Waldbrand wahrscheinlich ", page_icon="🔥", layout="wide")
 
 with open("login_style.css", encoding="utf-8") as f:
     st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
@@ -37,11 +74,13 @@ if "logged_in" not in st.session_state:
     st.session_state["logged_in"] = False
 if "username" not in st.session_state:
     st.session_state["username"] = ""
+if "token" not in st.session_state:
+    st.session_state["token"] = ""    
 
 # 3. Authentifizierungs-Bereich über FastAPI
 if not st.session_state["logged_in"]:
     # Hintergrundbild nur auf der Login-Seite anzeigen
-    set_background("Trees_torching_-_High_Park_Wildfire.jpg")  # <-- Hier deinen Bildnamen eintragen
+    set_background("fire.jpg")  # <-- Hier deinen Bildnamen eintragen
 
     # Mittlere Spalte begrenzt die Breite auf ca. 30–35 Zeichen
     _, center_col, _ = st.columns([1.3, 1, 1.3])
@@ -69,6 +108,7 @@ if not st.session_state["logged_in"]:
                         if res.status_code == 200:
                             st.session_state["logged_in"] = True
                             st.session_state["username"] = login_user.strip()
+                            st.session_state["token"] = res.json()["access_token"]
                             st.success(f"Willkommen zurück, {login_user.strip()}!")
                             st.rerun()
                         else:
@@ -107,6 +147,6 @@ if not st.session_state["logged_in"]:
                     except requests.exceptions.RequestException:
                         st.error("Verbindung zum FastAPI-Server fehlgeschlagen.")
 
-# 4. Dashboard mit API_URL statt DB-Verbindung aufrufen
+# 4. Navigation nur für angemeldete Benutzer starten
 else:
-    show_dashboard(st.session_state["username"])
+    pg.run()

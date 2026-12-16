@@ -3,19 +3,20 @@ import pandas as pd
 import requests
 import time
 import os
-from ui_css_component import render_styled_table, inject_right_column_bg  # Dateinamen anpassen
+from ui_css_component import render_styled_table
+from helper import convert_df_to_excel, fetch_results_from_api
 
 
 # ==========================================
 # SEITENKONFIGURATION
 # ==========================================
 
-st.set_page_config(
-    page_title="Waldbrandgefahr-Analyse",
-    layout="wide"
-)
+#st.set_page_config(
+   # page_title="Waldbrandgefahr-Analyse",
+   # layout="wide"
+#)
 
-API_URL = os.getenv("FASTAPI_URL", "http://localhost:8000")
+API_URL = os.getenv("FASTAPI_URL", "http://fastapi-container:8000")
 
 
 # ==========================================
@@ -27,54 +28,6 @@ def toggle_vollbild():
         "tabelle_vollbild", False
     )
 
-
-def fetch_results_from_api(
-    username: str,
-    bundesland: str = None
-) -> pd.DataFrame:
-
-    params = {}
-
-    if bundesland:
-        params["bundesland"] = bundesland
-
-    resp = requests.get(
-        f"{API_URL}/ergebnisse/{username}",
-        params=params,
-        timeout=10
-    )
-
-    resp.raise_for_status()
-    data = resp.json()
-
-    if not data:
-        return pd.DataFrame()
-
-    df = pd.DataFrame(data)
-
-    if (
-        "waldbrand_ja_nein" not in df.columns
-        and "wahrscheinlichkeit_prozent" in df.columns
-    ):
-        df["waldbrand_ja_nein"] = df[
-            "wahrscheinlichkeit_prozent"
-        ].apply(
-            lambda x: "Ja" if x >= 50 else "Nein"
-        )
-
-    if (
-        "wahrscheinlichkeit_anzeige" not in df.columns
-        and "wahrscheinlichkeit_prozent" in df.columns
-    ):
-        df["wahrscheinlichkeit_anzeige"] = df[
-            "wahrscheinlichkeit_prozent"
-        ].apply(
-            lambda x: f"{x} %"
-        )
-
-    return df
-
-
 # ==========================================
 # MODULARE ERGEBNISDARSTELLUNG
 # ==========================================
@@ -85,6 +38,10 @@ def render_results_modular(df_data):
     if df_data.empty:
         st.warning("Keine Daten für die Anzeige vorhanden.")
         return
+
+
+      
+
 
     # Obere Leiste: Links Darstellungsform, rechts Vollbild-Button
     col_radio, col_fullscreen = st.columns([4, 1])
@@ -146,7 +103,7 @@ def render_results_modular(df_data):
             if state_key not in st.session_state:
                 st.session_state[state_key] = True
 
-        _platzhalter, col_popup, col_csv = st.columns([6, 1, 2])
+        _platzhalter, col_popup, col_csv, col_xlsx = st.columns([4, 1.5, 2, 2])
 
         with col_popup:
             with st.popover("⚙️ Spalten", use_container_width=True):
@@ -193,6 +150,8 @@ def render_results_modular(df_data):
             index=False,
             sep=";"
         ).encode("utf-8-sig")
+         # Excel-Daten ebenfalls aus df_display generieren (mit deutschen Spaltennamen & Filter)
+        excel_daten = convert_df_to_excel(df_display)
 
         with col_csv:
             st.download_button(
@@ -202,6 +161,14 @@ def render_results_modular(df_data):
                 mime="text/csv",
                 use_container_width=True
             )
+        with col_xlsx:
+            st.download_button(
+                label="📊 Excel (.xlsx)",
+                data=excel_daten,
+                file_name="Waldbrand_Analyse.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+            )    
 
         render_styled_table(df_display)
 
@@ -254,7 +221,7 @@ def render_results_modular(df_data):
 # DASHBOARD
 # ==========================================
 
-def show_dashboard(username: str):
+def show_dashboard(username: str,token):
 
     # Session States initialisieren
     if "aktuelle_ansicht" not in st.session_state:
@@ -265,6 +232,9 @@ def show_dashboard(username: str):
 
     if "bereits_analysiert" not in st.session_state:
         st.session_state["bereits_analysiert"] = None
+    # Bereits gestartete Airflow-Jobs merken
+    if "analyse_jobs" not in st.session_state:
+        st.session_state["analyse_jobs"] = {}    
 
     if "tabelle_vollbild" not in st.session_state:
         st.session_state["tabelle_vollbild"] = False
@@ -274,12 +244,13 @@ def show_dashboard(username: str):
         st.write(f"👤 Eingeloggt als: **{username}**")
 
         if st.button(
-            "Abmelden",
+            "Log out",
             type="secondary",
             use_container_width=True
         ):
             st.session_state["logged_in"] = False
             st.session_state["username"] = ""
+            st.session_state["token"] = ""
             st.session_state["bereits_analysiert"] = None
             st.session_state["ausgewaehltes_bundesland"] = None
             st.session_state["tabelle_vollbild"] = False
@@ -332,98 +303,230 @@ def show_dashboard(username: str):
                 )
 
                 if auswahl:
+
                     st.session_state["ausgewaehltes_bundesland"] = auswahl
 
-                    # ---> HIER GEHT ES WEITER <---
-                    if st.session_state["bereits_analysiert"] != auswahl:
-                        fortschritt = st.progress(
-                            0,
-                            text="Sende Anfrage an Backend-API..."
-                        )
+                    # Eindeutiger Schlüssel für Benutzer und Bundesland
+                    job_key = f"{username}_{auswahl}"
 
-                        with st.status(
-                            f"Analyse für **{auswahl}** läuft...",
-                            expanded=True
-                        ) as status:
-                            try:
-                                st.write("🚀 Starte KI-Pipeline im Backend...")
+                    # Bereits gespeicherten Job suchen
+                    job_info = st.session_state["analyse_jobs"].get(job_key)
 
-                                start_resp = requests.post(
-                                    f"{API_URL}/start",
-                                    json={
-                                        "username": username,
-                                        "bundesland": auswahl
-                                    },
-                                    timeout=10
-                                )
-                                start_resp.raise_for_status()
-                                job_id = start_resp.json()["job_id"]
+                    # Prüfen, ob ein Job bereits läuft
+                    job_laeuft = (
+                        job_info is not None
+                        and job_info["status"] in ("queued", "running")
+                    )
 
-                                fortschritt.progress(
-                                    30,
-                                    text="Pipeline gestartet. Warte auf Ergebnisse..."
-                                )
-                                st.write("⏳ KI-Modell berechnet Waldbrandrisiko...")
+                    # Nur bei ausdrücklichem Klick einen neuen Job starten
+                    if st.button(
+                        "🔥 Neue Analyse starten",
+                        disabled=job_laeuft,
+                        use_container_width=True
+                    ):
 
-                                while True:
-                                    status_resp = requests.get(
-                                        f"{API_URL}/status/{job_id}",
-                                        timeout=10
+                        try:
+                            start_resp = requests.post(
+                                f"{API_URL}/start",
+                                json={"bundesland": auswahl},
+                                headers={
+                                    "Authorization": f"Bearer {token}"
+                                },
+                                timeout=10
+                            )
+
+                            start_resp.raise_for_status()
+
+                            job_id = start_resp.json()["job_id"]
+
+                            # Job sofort im Session-State speichern
+                            st.session_state["analyse_jobs"][job_key] = {
+                                "job_id": job_id,
+                                "status": "queued"
+                            }
+
+                            job_info = st.session_state["analyse_jobs"][job_key]
+
+                        except requests.exceptions.RequestException as req_err:
+                               fehler_detail = getattr(req_err.response, "text", "")
+                               st.error(f"Fehler beim Starten der Analyse: {req_err} | Detail: {fehler_detail}")
+
+
+                    # Vorhandenen Job weiterverfolgen
+                                       
+                    if job_info is not None:
+
+                        job_id = job_info["job_id"]
+                        st.write(f"Airflow-Job: `{job_id}`")
+
+                        # Balken immer sichtbar machen (auch wenn Job schon fertig ist)
+                        if job_info["status"] == "success":
+                            st.progress(100, text="Analyse abgeschlossen (100 %)")
+                            st.success(
+                                "Diese Analyse wurde erfolgreich abgeschlossen."
+                            )
+
+                        elif job_info["status"] == "failed":
+                            st.progress(0, text="Analyse fehlgeschlagen")
+                            st.error(
+                                "Die letzte Analyse ist fehlgeschlagen. "
+                                "Du kannst eine neue starten."
+                            )
+
+                        else:
+                            wartezeit_beginn = time.monotonic()
+                            max_wartezeit = 600
+
+                            progress_bar = st.progress(
+                                10, text="Starte Airflow-Job..."
+                            )
+                            fortschritt = 10
+
+                            with st.status(
+                                f"Analyse für {auswahl} läuft...",
+                                expanded=True,
+                            ) as status:
+
+                                try:
+                                    while (
+                                        time.monotonic() - wartezeit_beginn
+                                        < max_wartezeit
+                                    ):
+                                        status_resp = requests.get(
+                                            f"{API_URL}/status/{job_id}",
+                                            headers={
+                                                "Authorization": f"Bearer {token}"
+                                            },
+                                            timeout=10,
+                                        )
+                                        status_resp.raise_for_status()
+
+                                        current_status = str(
+                                            status_resp.json().get("status", "")
+                                        ).lower()
+
+                                        st.session_state["analyse_jobs"][job_key][
+                                            "status"
+                                        ] = current_status
+
+                                        if current_status == "success":
+                                            progress_bar.progress(
+                                                100,
+                                                text="Analyse abgeschlossen (100 %)",
+                                            )
+                                            st.session_state[
+                                                "bereits_analysiert"
+                                            ] = auswahl
+                                            status.update(
+                                                label="Analyse erfolgreich abgeschlossen!",
+                                                state="complete",
+                                                expanded=False,
+                                            )
+                                            st.rerun()  # Lädt rechts sofort die neuen Ergebnisse!
+
+                                        elif current_status == "failed":
+                                            progress_bar.progress(
+                                                0, text="Analyse fehlgeschlagen"
+                                            )
+                                            status.update(
+                                                label="Analyse fehlgeschlagen!",
+                                                state="error",
+                                            )
+                                            st.error(
+                                                "Die Airflow-Pipeline ist fehlgeschlagen."
+                                            )
+                                            break
+
+                                        elif current_status not in (
+                                            "queued",
+                                            "running",
+                                        ):
+                                            progress_bar.empty()
+                                            status.update(
+                                                label=f"Unbekannter Status: {current_status}",
+                                                state="error",
+                                            )
+                                            st.error(
+                                                f"Unerwarteter Airflow-Status: {current_status}"
+                                            )
+                                            break
+
+                                        if current_status == "queued":
+                                            fortschritt = min(35, fortschritt + 5)
+                                            progress_bar.progress(
+                                                fortschritt,
+                                                text="Warte auf freien Worker...",
+                                            )
+                                        elif current_status == "running":
+                                            fortschritt = min(
+                                                90, max(45, fortschritt + 15)
+                                            )
+                                            progress_bar.progress(
+                                                fortschritt,
+                                                text="KI-Modell berechnet Risiko...",
+                                            )
+
+                                        status.update(
+                                            label=f"Analyse läuft: {current_status}",
+                                            state="running",
+                                        )
+                                        time.sleep(2)
+
+                                    else:
+                                        progress_bar.empty()
+                                        status.update(
+                                            label="Wartezeit überschritten",
+                                            state="error",
+                                        )
+                                        st.warning(
+                                            "Die Wartezeit von 10 Minuten ist überschritten."
+                                        )
+
+                                except requests.exceptions.RequestException as req_err:
+                                    progress_bar.empty()
+                                    status.update(
+                                        label="Verbindungsfehler zur API",
+                                        state="error",
                                     )
-                                    status_resp.raise_for_status()
-                                    status_data = status_resp.json()
-                                    current_status = status_data.get("status")
+                                    st.error(
+                                        f"Backend-API nicht erreichbar: {req_err}"
+                                    )
 
-                                    if current_status == "success":
-                                        fortschritt.progress(100, text="Fertig!")
-                                        status.update(
-                                            label=f"Analyse für {auswahl} abgeschlossen!",
-                                            state="complete",
-                                            expanded=False
-                                        )
-                                        st.session_state["bereits_analysiert"] = auswahl
-                                        break
-
-                                    elif current_status == "failed":
-                                        status.update(
-                                            label="Fehler in der KI-Pipeline!",
-                                            state="error"
-                                        )
-                                        st.error(
-                                            "Die Berechnung im Backend ist fehlgeschlagen."
-                                        )
-                                        break
-
-                                    fortschritt.progress(65, text="Berechnung läuft...")
-                                    time.sleep(1.5)
-
-                            except requests.exceptions.RequestException as req_err:
-                                status.update(
-                                    label="Verbindungsfehler zur API",
-                                    state="error"
-                                )
-                                st.error(f"Backend-API nicht erreichbar: {req_err}")
-
-  # Hintergrundbild für die rechte Spalte aktivieren
-    inject_right_column_bg("pfad/zu/deinem_bild.png")
-  
-  
-  
-   # ==========================================
-    # RECHTE SEITE: ERGEBNISSE LADEN & ANZEIGEN
+    # ==========================================
+    # RECHTE SEITE: ERGEBNISSE & HISTORIE
     # ==========================================
     with col_rechts:
         try:
             if st.session_state["aktuelle_ansicht"] == "wetter":
-                bundesland = st.session_state["ausgewaehltes_bundesland"]
-                if bundesland:
-                    df_ergebnisse = fetch_results_from_api(username, bundesland)
-                    render_results_modular(df_ergebnisse)
-                else:
-                    st.info("👈 Bitte wähle links ein Bundesland für die Analyse aus.")
-            else:
-                df_historie = fetch_results_from_api(username)
-                render_results_modular(df_historie)
+                gewaehltes_bl = st.session_state.get("ausgewaehltes_bundesland")
 
-        except Exception as e:
-            st.error(f"Fehler beim Laden der Ergebnisse: {e}")
+                if not gewaehltes_bl:
+                    st.info(
+                        "👈 Bitte wähle links ein Bundesland aus und starte eine Analyse."
+                    )
+                else:
+                    df_results = fetch_results_from_api(
+                        bundesland=gewaehltes_bl,
+                        token=token,
+                    )
+                    if df_results.empty:
+                        st.info(
+                            f"Noch keine Ergebnisse für **{gewaehltes_bl}** vorhanden. "
+                            "Klicke links auf **🔥 Neue Analyse starten**."
+                        )
+                    else:
+                        render_results_modular(df_results)
+
+            elif st.session_state["aktuelle_ansicht"] == "history":
+                st.subheader("⏳ Meine bisherigen Analysen")
+                df_history = fetch_results_from_api(
+                    bundesland=None,
+                    token=token,
+                )
+                if df_history.empty:
+                    st.info("Du hast bisher noch keine Analysen durchgeführt.")
+                else:
+                    render_results_modular(df_history)
+
+        except Exception as fetch_err:
+            st.error(f"Fehler beim Laden der Ergebnisse: {fetch_err}")

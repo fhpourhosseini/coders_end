@@ -352,4 +352,5 @@ networks:
     name: airflow_default
   app_network:
    external: true
-   name: app_network
+   #name: app_network
+   #driver: bridge

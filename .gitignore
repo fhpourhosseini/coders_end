@@ -91,7 +91,7 @@ pgadmin_data/
 airflow.cfg
 .vscode/
 #zuvieledatenund psswörter etc
-rolling_pipeline/airflow-docker/airflow_postgres_data/
+backend/rolling_pipeline/airflow-docker/airflow_postgres_data/
 
 
 
