@@ -1,0 +1,4 @@
+experiment,lstm_units,dropout,bidirectional,parameters,epochs_trained,best_epoch,val_roc_auc,val_pr_auc,val_precision,val_recall
+lstm_small,[32],0.2,False,5281,9,4,0.83,0.175,0.09,0.88
+lstm_stacked,"[64, 32]",0.3,False,31137,12,7,0.825,0.185,0.09,0.855
+lstm_bidirectional,[32],0.2,True,10561,14,9,0.827,0.173,0.088,0.869

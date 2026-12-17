@@ -1,0 +1,13 @@
+{
+    "experiments": {
+        "lstm_small": {"lstm_units": [32], "dropout": 0.2, "bidirectional": false},
+        "lstm_stacked": {"lstm_units": [64, 32], "dropout": 0.3, "bidirectional": false},
+        "lstm_bidirectional": {"lstm_units": [32], "dropout": 0.2, "bidirectional": true}
+    },
+    "run_experiments": ["lstm_small"],
+    "run_test": true,
+    "epochs": 50,
+    "batch_size": 256,
+    "patience": 5,
+    "random_seed": 42
+}

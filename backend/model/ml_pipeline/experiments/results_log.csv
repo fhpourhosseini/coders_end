@@ -1,0 +1,17 @@
+feature_set,number_of_features,remove_overlap,seed,experiment,lstm_units,dropout,bidirectional,parameters,epochs_trained,best_epoch,val_roc_auc,val_pr_auc,val_precision,val_recall
+A_baseline,8,True,42,lstm_small,[32],0.2,False,5281,11,6,0.849,0.225,0.106,0.867
+A_baseline,8,False,42,lstm_small,[32],0.2,False,5281,9,4,0.83,0.175,0.09,0.88
+B_without_tl_ii,7,True,42,lstm_small,[32],0.2,False,5153,10,5,0.851,0.236,0.107,0.863
+C_snow,9,True,42,lstm_small,[32],0.2,False,5409,15,10,0.849,0.227,0.108,0.865
+D_dry,9,True,42,lstm_small,[32],0.2,False,5409,8,3,0.849,0.227,0.107,0.873
+E_humidity_only,2,True,42,lstm_small,[32],0.2,False,4513,11,6,0.845,0.224,0.103,0.876
+A_baseline,8,True,43,lstm_small,[32],0.2,False,5281,7,2,0.849,0.23,0.1,0.882
+B_without_tl_ii,7,True,43,lstm_small,[32],0.2,False,5153,8,3,0.847,0.228,0.101,0.873
+A_baseline,8,True,44,lstm_small,[32],0.2,False,5281,7,2,0.846,0.228,0.103,0.861
+B_without_tl_ii,7,True,44,lstm_small,[32],0.2,False,5153,11,6,0.844,0.222,0.104,0.857
+B_without_tl_ii,7,True,42,lstm_small,[32],0.2,False,5153,10,5,0.851,0.236,0.107,0.863
+B_without_tl_ii,7,True,42,lstm_stacked,"[64, 32]",0.3,False,30881,8,3,0.851,0.231,0.103,0.88
+B_without_tl_ii,7,True,42,lstm_bidirectional,[32],0.2,True,10305,9,4,0.85,0.236,0.106,0.878
+E_humidity_only,2,True,43,lstm_small,[32],0.2,False,4513,10,5,0.845,0.225,0.103,0.871
+E_humidity_only,2,True,44,lstm_small,[32],0.2,False,4513,12,7,0.842,0.218,0.101,0.865
+B_without_tl_ii,7,True,42,lstm_small,[32],0.2,False,5153,10,5,0.851,0.236,0.107,0.863

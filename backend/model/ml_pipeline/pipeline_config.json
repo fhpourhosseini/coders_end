@@ -1,0 +1,25 @@
+{
+    "csv_path": "db/training/data/v_wildfires_mv06_full_14.zip",
+    "series_column": "serie_id",
+    "label_column": "class_label",
+    "day_column": "num",
+    "year_column": "y_r",
+    "window_days": 14,
+    "feature_sets": {
+        "A_baseline": ["tl_ii", "tlmax", "tl_mittel", "rf_ii", "rf_mittel", "rr_iii", "vv_mittel", "vvbft_ii"],
+        "B_without_tl_ii": ["tlmax", "tl_mittel", "rf_ii", "rf_mittel", "rr_iii", "vv_mittel", "vvbft_ii"],
+        "C_snow": ["tl_ii", "tlmax", "tl_mittel", "rf_ii", "rf_mittel", "rr_iii", "vv_mittel", "vvbft_ii", "sh_combined"],
+        "D_dry": ["tl_ii", "tlmax", "tl_mittel", "rf_ii", "rf_mittel", "rr_iii", "vv_mittel", "vvbft_ii", "dry_days"],
+        "E_humidity_only": ["rf_ii", "rf_mittel"]
+    },
+    "active_feature_set": "B_without_tl_ii",
+    "derived_features": ["dry_days"],
+    "dry_day_threshold": 1.0,
+    "minus_one_to_zero": ["rr_iii", "sh_combined"],
+    "remove_overlapping_controls": true,
+    "fingerprint_columns": ["st_alt", "y_r", "tl_ii", "tlmax", "tl_mittel", "vvbft_ii", "vv_mittel", "rf_ii", "rf_mittel", "rr_iii", "p_mittel"],
+    "train_end_year": 2018,
+    "val_end_year": 2021,
+    "output_dir": "backend/model/ml_pipeline/output",
+    "log_dir": "backend/model/ml_pipeline/experiments"
+}

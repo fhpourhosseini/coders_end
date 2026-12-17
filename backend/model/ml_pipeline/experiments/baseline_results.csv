@@ -1,0 +1,5 @@
+feature_set,remove_overlap,model,val_roc_auc,val_pr_auc
+B_without_tl_ii,True,rule: low mean humidity,0.813,0.182
+B_without_tl_ii,True,logistic regression,0.837,0.206
+B_without_tl_ii,True,gradient boosting,0.832,0.178
+B_without_tl_ii,True,lstm_small,0.851,0.237
