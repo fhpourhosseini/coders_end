@@ -1,0 +1,10 @@
+{
+    "model_file": "final_model/lstm_small.keras",
+    "scaler_file": "final_model/scaler.npz",
+    "station_column": "station_id",
+    "date_column": "datum",
+    "window_days": 14,
+    "minus_one_to_zero": ["rr_iii"],
+    "alarm_threshold": 0.5,
+    "station_metadata_url": "https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata"
+}

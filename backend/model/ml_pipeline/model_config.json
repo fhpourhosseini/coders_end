@@ -5,7 +5,7 @@
         "lstm_bidirectional": {"lstm_units": [32], "dropout": 0.2, "bidirectional": true}
     },
     "run_experiments": ["lstm_small"],
-    "run_test": true,
+    "run_test": false,
     "epochs": 50,
     "batch_size": 256,
     "patience": 5,
