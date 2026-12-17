@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import os
 import random
-
+import json
 from airflow.sdk import Param, dag, get_current_context, task
 import pandas as pd
 import psycopg2
@@ -55,7 +55,7 @@ def run_ki_model_dummy(df_bundesland: pd.DataFrame, conf: dict) -> int:
 
 
 @dag(
-    dag_id="waldbrand_dag",
+    dag_id="forest_fire_dag",
     description=(
         "Filtert 14-Tage-Wetterdaten, führt das KI-Modell aus und speichert das"
         " Ergebnis."
@@ -149,11 +149,12 @@ def waldbrand_pipeline():
       )
 
       df["datum"] = df["datum"].astype(str)
-      df = df.where(pd.notnull(df), None)
-
+      
+     # Wandelt jedes NaN / NaT zuverlässig in echtes Python-None um:
+      records = json.loads(df.to_json(orient="records"))
       return {
           "conf": conf,
-          "records": df.to_dict(orient="records"),
+          "records": records,
       }
     finally:
       conn.close()

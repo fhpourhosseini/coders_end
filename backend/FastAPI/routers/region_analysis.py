@@ -20,7 +20,7 @@ AIRFLOW_PASS = os.getenv("AIRFLOW_PASS", "airflow")
 # Name deiner Airflow-DAG
 DAG_ID = os.getenv(
     "AIRFLOW_DAG_ID",
-    "waldbrand_dag"
+    "forest_fire_dag"
 )
 
 
