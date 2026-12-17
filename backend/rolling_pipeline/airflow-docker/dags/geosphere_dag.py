@@ -6,7 +6,7 @@ from geosphere_sync import sync_14_days_raw_data
 
 
 @dag(
-    dag_id="geosphere_14d_wetter_sync",
+    dag_id="geosphere_dag",
     description="Synchronisiert täglich die letzten 14 Tage von GeoSphere Austria",
     schedule="30 7 * * *",  # Täglich um 07:30 UTC
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),

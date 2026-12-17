@@ -44,7 +44,7 @@ def run_ki_model_dummy(df_bundesland: pd.DataFrame, conf: dict) -> int:
 
 
 @dag(
-    dag_id="waldbrand_14d_pipeline",
+    dag_id="waldbrand_dag",
     description="Filtert 14-Tage-Wetterdaten, führt das KI-Modell aus und speichert das Ergebnis.",
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
