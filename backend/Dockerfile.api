@@ -9,15 +9,14 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 # Abhängigkeiten kopieren und installieren
-COPY requirements.api.txt .
+COPY backend/FastAPI/requirements.api.txt .
 RUN pip install --no-cache-dir -r requirements.api.txt
 
 # Projektdateien in den Container kopieren
-COPY FastAPI/ .
-
+COPY backend/FastAPI/ .
 
 # Port 8000 freigeben
 EXPOSE 8000
 
 # FastAPI-Server mit Uvicorn starten (WICHTIG: --host 0.0.0.0 für Docker-Netzwerk)
-CMD ["uvicorn", "FastAPI_in_pipeline_container:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "FastAPI_in_pipeline_container:backend", "--host", "0.0.0.0", "--port", "8000"]
