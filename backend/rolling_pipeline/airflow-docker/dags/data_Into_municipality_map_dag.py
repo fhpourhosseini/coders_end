@@ -10,10 +10,82 @@ import requests
 
 
 # GeoSphere Austria historical climate station metadata
-META_URL = (
-    "https://dataset.api.hub.geosphere.at/"
-    "v1/station/historical/klima-v2-1d/metadata/stations"
+META_URL = ("https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata/stations")
+
+
+
+# Begriffe und Namen, die auf reine Berg-/Gletscher-/Pass-Stationen hinweisen
+NON_MUNICIPALITY_KEYWORDS = (
+    "gletscher",
+    "gipfel",
+    "hütte",
+    "alm",
+    "alpe",
+    "kogel",
+    "spitz",
+    "horn",
+    "höhe",
+    "berg",
+    "joch",
+    "sattel",
+    "pass",
+    "tunnel",
+    "sperre",
+    "sonnblick",
+    "patscherkofel",
+    "schmittenhöhe",
+    "feuerkogel",
+    "schöckl",
+    "jauerling",
+    "semmering",
+    "präbichl",
+    "obertauern",
+    "katschberg",
+    "brenner",
+    "hochobir",
+    "valluga",
+    "galzig",
+    "idalpe",
+    "kühtai",
+    "nassfeld",
+    "hochserfaus",
+    "flattnitz",
 )
+
+# Ausnahmen: Echte Gemeinden, die ein Keyword wie '-berg' oder '-kirchen' enthalten
+REAL_MUNICIPALITY_EXCEPTIONS = (
+    "mönichkirchen",
+    "leiser berge",
+    "bregenz",
+    "deutschlandsberg",
+    "sulzberg",
+    "bernstein",
+    "kirchberg",
+    "waizenkirchen",
+    "neukirchen",
+    "pabneukirchen",
+    "weizenkirchen",
+)
+
+
+def classify_gemeinde(station_name: str) -> str:
+    """Gibt 'Sonstiges' für Nicht-Gemeinden zurück, ansonsten den unveränderten Stationsnamen."""
+    if not station_name:
+        return "Sonstiges"
+
+    name_clean = station_name.strip()
+    name_lower = name_clean.lower()
+
+    # Prüfen, ob es eine echte Gemeinde trotz Keyword ist
+    if any(exc in name_lower for exc in REAL_MUNICIPALITY_EXCEPTIONS):
+        return name_clean
+
+    # Ausländische Stationen oder reine Berg-/Gletscher-/Pass-Stationen als Sonstiges einstufen
+    if "passau" in name_lower or any(kw in name_lower for kw in NON_MUNICIPALITY_KEYWORDS):
+        return "Sonstiges"
+
+    # Ansonsten den exakten Namen inkl. aller Ortsteile/Zusätze unverändert übernehmen
+    return name_clean
 
 
 def get_db_connection():
@@ -112,7 +184,7 @@ def sync_stations_pipeline():
 
         # 3. Prepare UPSERT
         upsert_sql = """
-            INSERT INTO "station_municipality-_map_tb" (
+            INSERT INTO "station_municipality_map_tb" (
                 station_id,
                 station_name,
                 bundesland,
@@ -141,21 +213,27 @@ def sync_stations_pipeline():
 
                 for s in stations:
 
-                    # Adapt these aliases after inspecting the CSV columns.
                     station_id = get_value(
                         s, "station_id", "id"
                     )
 
                     station_name = get_value(
-                        s, "station_name", "name"
+                        s, "stationsname", "station_name", "name"
                     )
 
+                    bundesland = get_value(
+                        s, "bundesland", "state"
+                    ) or "Unbekannt"
+
+                    # Nicht-Gemeinden -> "Sonstiges", sonst voller Stationsname
+                    gemeinde = classify_gemeinde(station_name)
+
                     lat = get_value(
-                        s, "lat", "latitude"
+                        s, "breite_[°n]", "lat", "latitude"
                     )
 
                     lon = get_value(
-                        s, "lon", "longitude", "long"
+                        s, "länge_[°e]", "lon", "longitude", "long"
                     )
 
                     if not all(
@@ -180,15 +258,13 @@ def sync_stations_pipeline():
                         skipped += 1
                         continue
 
-                    # Municipality and federal state require
-                    # separate geographical enrichment.
                     cur.execute(
                         upsert_sql,
                         (
                             station_id,
                             station_name,
-                            None,
-                            None,
+                            bundesland,
+                            gemeinde,
                             latitude,
                             longitude,
                         ),
@@ -214,3 +290,4 @@ def sync_stations_pipeline():
 
 
 sync_stations_pipeline()
+
