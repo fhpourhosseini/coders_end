@@ -56,26 +56,26 @@ async def lifespan(app: FastAPI):
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS forest_fire_results_tb (
                     id SERIAL PRIMARY KEY,
-                    username VARCHAR(50),
+                    dag_run_id VARCHAR(250),
                     user_id INTEGER,
+                    username VARCHAR(50),
                     bundesland VARCHAR(50),
-                    gemeinde VARCHAR(100),
+                    gemeinde VARCHAR(50),
                     latitude DOUBLE PRECISION,
                     longitude DOUBLE PRECISION,
-                    wahrscheinlichkeit_prozent INT,
-                    abfrage_zeit TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    station_id INTEGER,
+                    station_name VARCHAR(150),
+                    measurement_date DATE,
+                    probability_percentage INT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
-            # Falls die Tabelle bereits existiert und user_id noch fehlt:
-            cur.execute("""
-                ALTER TABLE forest_fire_results_tb
-                ADD COLUMN IF NOT EXISTS user_id INTEGER;
-            """)
+           
 
             # Index für die Benutzer-Historie:
             cur.execute("""
                 CREATE INDEX IF NOT EXISTS idx_user_history
-                ON forest_fire_results_tb (user_id, abfrage_zeit DESC);
+                ON forest_fire_results_tb (user_id, created_at DESC);
             """)
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS transformed_data_tb (
@@ -108,7 +108,7 @@ class ErgebnisCreate(BaseModel):
     gemeinde: str
     latitude: float
     longitude: float
-    wahrscheinlichkeit_prozent: int
+    probability_percentage: int
 
 
 # --- Auth-Endpunkte (nutzen login_db) ---
@@ -187,11 +187,11 @@ def save_ergebnis(daten: ErgebnisCreate,current_user=Depends(get_current_user) )
         with conn.cursor() as cur:
             cur.execute("""
                 INSERT INTO forest_fire_results_tb 
-                (username, user_id, bundesland, gemeinde, latitude, longitude, wahrscheinlichkeit_prozent)
+                (username, user_id, bundesland, gemeinde, latitude, longitude, pobability_percentage)
                 VALUES (%s, %s, %s, %s, %s, %s,%s)
             """, (
                  current_user["username"], current_user["user_id"],daten.bundesland, daten.gemeinde,
-                daten.latitude, daten.longitude, daten.wahrscheinlichkeit_prozent
+                daten.latitude, daten.longitude, daten.probability_percentage
             ))
             conn.commit()
         return {"message": "Ergebnis gespeichert"}
@@ -221,12 +221,12 @@ def get_ergebnisse(
                         gemeinde,
                         latitude,
                         longitude,
-                        wahrscheinlichkeit_prozent,
-                        abfrage_zeit
+                        probability_percentage,
+                        created_at
                     FROM forest_fire_results_tb
                     WHERE user_id = %s
                     AND bundesland = %s
-                    ORDER BY abfrage_zeit DESC
+                    ORDER BY created_at DESC
                 """, (user_id, bundesland))
 
             else:
@@ -237,11 +237,11 @@ def get_ergebnisse(
                         gemeinde,
                         latitude,
                         longitude,
-                        wahrscheinlichkeit_prozent,
-                        abfrage_zeit
+                        probability_percentage,
+                        created_at
                     FROM forest_fire_results_tb
                     WHERE user_id = %s
-                    ORDER BY abfrage_zeit DESC
+                    ORDER BY created_at DESC
                 """, (user_id,))
 
             rows = cur.fetchall()
@@ -255,7 +255,7 @@ def get_ergebnisse(
 
             print("=====================================")
             for row in rows:
-                prozent = row["wahrscheinlichkeit_prozent"]
+                prozent = row["probability_percentage"]
 
                 row["waldbrand_ja_nein"] = (
                     "🟨🟧⬛ Ja" if prozent >= 50 else "🟦 Nein"

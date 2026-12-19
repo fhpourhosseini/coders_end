@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
+import json
 import os
 import random
-import json
+
 from airflow.sdk import Param, dag, get_current_context, task
 import pandas as pd
 import psycopg2
@@ -31,13 +32,13 @@ def get_db_connection():
   )
 
 
-def run_ki_model_dummy(df_bundesland: pd.DataFrame, conf: dict) -> int:
-  """Platzhalter für das spätere KI-Modell."""
-  if df_bundesland.empty:
+def run_ki_model_dummy(df_station: pd.DataFrame, station_name: str) -> int:
+  """Platzhalter für das spätere KI-Modell (bekommt NUR Stationsdaten & Wetterwerte)."""
+  if df_station.empty:
     return random.randint(10, 45)
 
-  tmax = df_bundesland["tlmax"].dropna()
-  rf = df_bundesland["rf_mittel"].dropna()
+  tmax = df_station["tlmax"].dropna()
+  rf = df_station["rf_mittel"].dropna()
 
   avg_tmax = tmax.mean() if not tmax.empty else 20.0
   avg_rf = rf.mean() if not rf.empty else 60.0
@@ -57,8 +58,8 @@ def run_ki_model_dummy(df_bundesland: pd.DataFrame, conf: dict) -> int:
 @dag(
     dag_id="forest_fire_dag",
     description=(
-        "Filtert 14-Tage-Wetterdaten, führt das KI-Modell aus und speichert das"
-        " Ergebnis."
+        "Filtert 14-Tage-Wetterdaten, führt das KI-Modell pro Station aus und"
+        " speichert das Ergebnis."
     ),
     schedule=None,
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
@@ -81,21 +82,6 @@ def run_ki_model_dummy(df_bundesland: pd.DataFrame, conf: dict) -> int:
             type=["null", "string"],
             description="Benutzername (optional)",
         ),
-        "gemeinde": Param(
-            default=None,
-            type=["null", "string"],
-            description="Gemeindename (optional)",
-        ),
-        "latitude": Param(
-            default=None,
-            type=["null", "number"],
-            description="Breitengrad (optional)",
-        ),
-        "longitude": Param(
-            default=None,
-            type=["null", "number"],
-            description="Längengrad (optional)",
-        ),
     },
     default_args={
         "owner": "airflow",
@@ -104,12 +90,11 @@ def run_ki_model_dummy(df_bundesland: pd.DataFrame, conf: dict) -> int:
     },
     tags=["waldbrand", "ki", "bundesland"],
 )
-def waldbrand_pipeline():
+def forest_fire_pipeline():
 
   @task
   def load_bundesland_weather() -> dict:
     context = get_current_context()
-    # Enthält automatisch die Defaults aus @dag + alle per API/UI übergebenen conf-Werte
     conf = dict(context["params"])
 
     bundesland = conf.get("bundesland")
@@ -149,9 +134,8 @@ def waldbrand_pipeline():
       )
 
       df["datum"] = df["datum"].astype(str)
-      
-     # Wandelt jedes NaN / NaT zuverlässig in echtes Python-None um:
       records = json.loads(df.to_json(orient="records"))
+
       return {
           "conf": conf,
           "records": records,
@@ -161,6 +145,8 @@ def waldbrand_pipeline():
 
   @task
   def predict_and_save(payload: dict):
+    context = get_current_context()
+    dag_run_id = context["dag_run"].run_id
     conf = payload["conf"]
     df_bundesland = pd.DataFrame(payload["records"])
 
@@ -169,40 +155,52 @@ def waldbrand_pipeline():
       raise ValueError("Keine user_id vorhanden!")
 
     user_id = int(user_id)
-    wahrscheinlichkeit = run_ki_model_dummy(df_bundesland, conf)
+    bundesland = conf["bundesland"]
+
+    if df_bundesland.empty:
+      print(f"Keine Wetterdaten für Bundesland '{bundesland}' gefunden.")
+      return
 
     conn = get_db_connection()
     try:
       with conn.cursor() as cur:
-        cur.execute(
-            """
-                    INSERT INTO forest_fire_results_tb (
-                        user_id,
-                        username,
-                        bundesland,
-                        gemeinde,
-                        latitude,
-                        longitude,
-                        wahrscheinlichkeit_prozent
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s);
-                    """,
-            (
-                user_id,
-                conf.get("username"),
-                conf.get("bundesland"),
-                conf.get("gemeinde"),
-                conf.get("latitude"),
-                conf.get("longitude"),
-                wahrscheinlichkeit,
-            ),
-        )
-        conn.commit()
+        # Jede Messstation des Bundeslands einzeln durch die KI schicken
+        for (station_id, station_name), df_station in df_bundesland.groupby(
+            ["station_id", "station_name"]
+        ):
+          # KI erhält ausschließlich Stationsdaten & Wetterwerte (ohne Gemeinde/Lat/Lon)
+          probability = run_ki_model_dummy(df_station, station_name)
+          last_date = df_station["datum"].max()
 
+          cur.execute(
+              """
+                        INSERT INTO forest_fire_results_tb (
+                            dag_run_id,
+                            user_id,
+                            username,
+                            bundesland,
+                            station_id,
+                            station_name,
+                            measurement_date,
+                            probability_percentage
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
+                        """,
+              (
+                  dag_run_id,
+                  user_id,
+                  conf.get("username"),
+                  bundesland,
+                  int(station_id),
+                  station_name,
+                  last_date,
+                  probability,
+              ),
+          )
+      conn.commit()
       print(
-          f"Ergebnis ({wahrscheinlichkeit}%) für "
-          f"{conf.get('gemeinde')} ({conf.get('bundesland')}) "
-          f"für Benutzer-ID {user_id} gespeichert."
+          f"Alle Stations-Ergebnisse für '{bundesland}' (Run {dag_run_id})"
+          " gespeichert."
       )
     finally:
       conn.close()
@@ -211,5 +209,4 @@ def waldbrand_pipeline():
   predict_and_save(daten)
 
 
-waldbrand_pipeline()
-
+forest_fire_pipeline()

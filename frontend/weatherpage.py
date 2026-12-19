@@ -83,7 +83,7 @@ def render_results_modular(df_data):
             "Längengrad (Lon)": "longitude",
             "Waldbrand (Ja/Nein)": "waldbrand_ja_nein",
             "KI-Wahrscheinlichkeit": "wahrscheinlichkeit_anzeige",
-            "Zeitpunkt": "abfrage_zeit"
+            "Zeitpunkt": "created_at"
         }
 
         verfuegbare_fixe_spalten = {
@@ -137,7 +137,7 @@ def render_results_modular(df_data):
             "longitude": "Längengrad (Lon)",
             "waldbrand_ja_nein": "Waldbrand (Ja/Nein)",
             "wahrscheinlichkeit_anzeige": "KI-Wahrscheinlichkeit",
-            "abfrage_zeit": "Zeitpunkt"
+            "created_at": "Zeitpunkt"
         }
 
         df_display = df_data[ausgewaehlte_spalten].copy()
