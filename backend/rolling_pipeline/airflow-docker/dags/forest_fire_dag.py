@@ -31,7 +31,38 @@ def get_db_connection():
       password=os.environ["POSTGRES_PASSWORD"],
   )
 
+def load_station_metadata(bundesland):#koordinaten
 
+    conn = get_db_connection()
+
+    try:
+        query = """
+            SELECT
+                station_id,
+                station_name,
+                bundesland,
+                gemeinde,
+                latitude,
+                longitude
+
+            FROM station_municipality_map_tb
+
+            WHERE bundesland = %s;
+        """
+
+        metadata = pd.read_sql_query(
+            query,
+            conn,
+            params=(bundesland,)
+        )
+
+        return metadata
+
+    finally:
+        conn.close()
+
+
+#dummy-ai
 def run_ki_model_dummy(df_station: pd.DataFrame, station_name: str) -> int:
   """Platzhalter für das spätere KI-Modell (bekommt NUR Stationsdaten & Wetterwerte)."""
   if df_station.empty:
@@ -53,6 +84,17 @@ def run_ki_model_dummy(df_station: pd.DataFrame, station_name: str) -> int:
       )
   )
   return score
+#general ai-interface
+def predict_fire_probability(
+    df_station,
+    station_name
+):
+
+    return run_ki_model_dummy(
+        df_station,
+        station_name
+    )
+
 
 
 @dag(
@@ -157,9 +199,27 @@ def forest_fire_pipeline():
     user_id = int(user_id)
     bundesland = conf["bundesland"]
 
+    # Geografische Daten laden
+    metadata = load_station_metadata(bundesland)
+
+    print(metadata.head())
+
     if df_bundesland.empty:
       print(f"Keine Wetterdaten für Bundesland '{bundesland}' gefunden.")
       return
+
+    df_bundesland = df_bundesland.merge(
+    metadata[
+        [
+            "station_id",
+            "gemeinde",
+            "latitude",
+            "longitude"
+        ]
+    ],
+    on="station_id",
+    how="left"
+)
 
     conn = get_db_connection()
     try:
@@ -169,28 +229,47 @@ def forest_fire_pipeline():
             ["station_id", "station_name"]
         ):
           # KI erhält ausschließlich Stationsdaten & Wetterwerte (ohne Gemeinde/Lat/Lon)
-          probability = run_ki_model_dummy(df_station, station_name)
-          last_date = df_station["datum"].max()
+          probability = predict_fire_probability(
+                df_station.drop(
+                  columns=[
+                    "gemeinde",
+                    "latitude",
+                    "longitude"
+                  ]
+                ),
+                station_name
+        )
+        last_date = df_station["datum"].max()
+        station_info = df_station.iloc[-1]
+        gemeinde = station_info["gemeinde"]
+        latitude = station_info["latitude"]
+        longitude = station_info["longitude"]
 
-          cur.execute(
+        cur.execute(
               """
                         INSERT INTO forest_fire_results_tb (
                             dag_run_id,
                             user_id,
                             username,
                             bundesland,
+                            gemeinde,
+                            latitude,
+                            longitude,
                             station_id,
                             station_name,
                             measurement_date,
                             probability_percentage
                         )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
                         """,
               (
                   dag_run_id,
                   user_id,
                   conf.get("username"),
                   bundesland,
+                  gemeinde,
+                  float(latitude),
+                  float(longitude),
                   int(station_id),
                   station_name,
                   last_date,
