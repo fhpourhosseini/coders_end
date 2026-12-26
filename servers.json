@@ -1,9 +1,9 @@
 {
   "Servers": {
     "1": {
-      "Name": "WB DB Server",
+      "Name": "TBF Project Databases",
       "Group": "Servers",
-      "Host": "postgres-db-wb",
+      "Host": "postgres-training_db",
       "Port": 5432,
       "MaintenanceDB": "training_db",
       "Username": "postgres",
