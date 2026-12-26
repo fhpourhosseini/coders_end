@@ -1,0 +1,31 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "App & Pipeline DB",
+      "Group": "TBF Project Databases",
+      "Host": "db-container",
+      "Port": 5432,
+      "MaintenanceDB": "application_pipeline",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    },
+    "2": {
+      "Name": "Training DB",
+      "Group": "TBF Project Databases",
+      "Host": "postgres-training_db",
+      "Port": 5432,
+      "MaintenanceDB": "training_db",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    },
+    "3": {
+      "Name": "Airflow Metadata DB",
+      "Group": "TBF Project Databases",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "airflow",
+      "Username": "airflow",
+      "SSLMode": "prefer"
+    }
+  }
+}
